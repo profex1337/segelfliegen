@@ -453,7 +453,7 @@
             if (numInput) numInput.value = nr;
 
             const validDate = new Date(now);
-            validDate.setFullYear(validDate.getFullYear() + 2);
+            validDate.setFullYear(validDate.getFullYear() + 3);
             const validInput = document.getElementById('voucher-valid-until');
             if (validInput) validInput.value = `${pad(validDate.getDate())}.${pad(validDate.getMonth()+1)}.${validDate.getFullYear()}`;
         })();
