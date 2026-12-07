@@ -292,6 +292,11 @@ There is no test suite and no linter/formatter configuration. Validate changes b
 - **`.news-carousel`** — image carousel with prev/next buttons, dots, and touch-swipe.
 - **`.news-text` / `.news-more-btn`** — line-clamped post text plus its "Weiterlesen" toggle. The clamp lives only on `.is-clamped`; removing that class expands the post.
 - **`.aircraft-card-grid`** — card layout for aircraft fleet (3 col / 2 col / 1 col).
+- **Seiten mit Video-Hero (`body.has-hero`)**: `main > .content-block` sind keine schwebenden Karten mehr, sondern Abschnitte über die volle Breite (jeder zweite mit weißem Band per `::before`, `:nth-child(odd of .content-block)`). Inline-`margin` an Blöcken wird dort per `!important` neutralisiert.
+- **`.highlight-box`** — Hinweis ohne Kasten: erstes `strong`/`h4` wird zur Kennzeile (Versalien, gesperrt, Punkt); `.highlight-warn` färbt sie rot. Keine beigen Kästen mehr verwenden.
+- **`.hero-foot`** (Startseite) — Saison-Hinweis, Bewertung und Wetter als Leiste am unteren Hero-Rand (mobil darunter im Fluss).
+- **`.consent-poster`** — YouTube-Platzhalter mit eigenem Vorschaubild (`--poster: url(...)` inline); das Video lädt weiterhin erst nach Zustimmung.
+- **Footer** (`footerHTML` in `script.js`): vier Spalten (Verein · Kontakt · Schnellzugriff · Für Piloten), darunter Widerrufsbutton (bleibt hervorgehoben, § 356a BGB), Rechtslinks, Copyright.
 - **Nav hover animation** (desktop only) — `.nav-menu a::after` renders a glider (SVG mask) that flies in from left on hover; `.nav-menu a::before` is the trailing line. On mouse-leave, both **fade out in place** (opacity transition) rather than animating back. This is achieved by using `transition: left 0s 0.3s` (delayed reset after fadeout) in the default state, overridden by the real `left` transition in the `:hover` state.
 
 ### JavaScript

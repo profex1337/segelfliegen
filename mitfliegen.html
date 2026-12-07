@@ -250,10 +250,10 @@
                     <p style="font-size: 1.1rem; line-height: 1.6;">Unsere zahlreichen, gut ausgebildeten Piloten freuen sich, dich auf eine Reise mitzunehmen, die du nie vergessen wirst!</p>
                     <p>Ob mit dem Segelflugzeug an der Seilwinde, ein Rundflug mit dem Motorsegler oder ein atemberaubender Kunstflug: ein Erlebnis, das man nie vergisst.</p>
                     
-                    <div style="background-color: #fff8ec; border: 1px solid #f3e2b3; padding: 20px; margin-top: 25px; border-radius: 8px;">
-                        <h4 style="margin-top: 0; color: #856404;">Wir bieten auch Gutscheine an!</h4>
-                        <p style="margin-bottom: 10px; color: #856404;">Das perfekte, exklusive Geschenk für Freunde und Familie!</p>
-                        <a href="#preise" style="color: #d39e00; font-weight: bold; text-decoration: none; border-bottom: 2px solid #d39e00;">Infos & Bestellung weiter unten ↓</a>
+                    <div class="highlight-box">
+                        <h4>Wir bieten auch Gutscheine an!</h4>
+                        <p>Das perfekte, exklusive Geschenk für Freunde und Familie!</p>
+                        <a href="#preise" class="highlight-link">Infos & Bestellung weiter unten ↓</a>
                     </div>
                 </div>
                 <div style="flex: 1 1 300px;">
@@ -267,7 +267,7 @@
             
             <div class="card">
                 <div class="video-container">
-                    <div class="consent-overlay"
+                    <div class="consent-overlay consent-poster" style="--poster: url('images/ausbildung_segel.webp');"
                          data-src="https://www.youtube-nocookie.com/embed/DzY6mGzRw9I?rel=0"
                          data-title="Segelflug Video">
                         <div class="consent-message">
@@ -285,7 +285,7 @@
 
             <div class="card">
                 <div class="video-container">
-                    <div class="consent-overlay"
+                    <div class="consent-overlay consent-poster" style="--poster: url('images/ausbildung_kunstflug_neu.webp');"
                          data-src="https://www.youtube-nocookie.com/embed/s67HR0Hc2Ac?rel=0"
                          data-title="Kunstflug Video">
                         <div class="consent-message">
@@ -303,7 +303,7 @@
 
             <div class="card">
                 <div class="video-container">
-                    <div class="consent-overlay"
+                    <div class="consent-overlay consent-poster" style="--poster: url('images/grob-g109.jpg');"
                          data-src="https://www.youtube-nocookie.com/embed/8khhMEq7YEY?rel=0"
                          data-title="Motorsegler Video">
                         <div class="consent-message">
@@ -330,8 +330,8 @@
             </ul>
 
             <div class="highlight-box">
-                <strong>Wichtige Hinweise:</strong>
-                <ul style="margin: 10px 0 0 20px; font-size: 0.9rem;">
+                <strong>Wichtige Hinweise</strong>
+                <ul style="margin: 10px 0 0 20px;">
                     <li>Wir fliegen zwischen April und Oktober an Wochenenden und Feiertagen.</li>
                     <li>Maximalgewicht Passagier: 100-110 kg (je nach Flugzeug)</li>
                     <li>Körpergröße: max. 2,00 m</li>
@@ -427,8 +427,8 @@
                     <label for="gutschein-empfaenger">Name des Beschenkten *</label>
                     <input type="text" id="gutschein-empfaenger" name="empfaenger" required placeholder="Für wen ist der Gutschein?">
                 </div>
-                <fieldset style="border: 1px solid #b3d4f5; border-radius: var(--radius); padding: 18px 20px 12px; margin-top: 25px; background: linear-gradient(135deg, #e8f2fc, #f0f6ff);">
-                    <legend style="font-size: 0.85rem; color: var(--primary); padding: 0 8px; font-weight: 600;">Optional: für die KI-Textgenerierung</legend>
+                <fieldset class="form-optional">
+                    <legend>Optional: für die KI-Textgenerierung</legend>
                     <div style="display: flex; gap: 15px; flex-wrap: wrap;">
                         <div class="form-group" style="flex: 1;">
                             <label for="ki-anlass">Anlass</label>
@@ -484,7 +484,7 @@
         </div>
 
         <div class="content-block" id="faq" style="margin-top: 40px;">
-            <h2 class="accent-kicker">Häufige Fragen</h2>
+            <h2 class="accent-kicker ak-center" style="text-align: center;">Häufige Fragen</h2>
 
             <div class="faq-list">
                 <details class="faq-item">

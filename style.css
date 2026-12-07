@@ -469,6 +469,7 @@ body.hero-scroll .page-hero-video {
     will-change: transform;
 }
 body.hero-scroll .hero-content,
+body.hero-scroll .hero-foot,
 body.hero-scroll .page-hero-content {
     transform: translateY(calc(var(--hero-p, 0) * -70px));
     opacity: calc(1 - var(--hero-p, 0) * 1.4);
@@ -515,6 +516,159 @@ body.hero-scroll .page-hero-content {
     body.hero-scroll.scrolled .logo img {
         height: 60px;
     }
+}
+
+/* Inhaltsblöcke der Seiten mit Video-Hero: ruhige Abschnitte über die volle
+   Breite statt schwebender Karten. Jeder zweite Block bekommt ein weißes
+   Band, dazwischen der hellgraue Seitengrund. */
+body.has-hero main > .content-block {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding: clamp(48px, 6vw, 84px) 0;
+    position: relative;
+    font-size: 1.05rem;
+    color: #3a4552;
+}
+body.has-hero main > .content-block:nth-child(odd of .content-block)::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    left: calc(50% - 50vw);
+    right: calc(50% - 50vw);
+    z-index: -1;
+    background: var(--white);
+    pointer-events: none;
+}
+/* .section überschreibt den seitlichen Abstand von .container: wieder setzen,
+   sonst stößt der Text auf dem Handy an den Bildschirmrand */
+body.has-hero .container.section { padding-left: 20px; padding-right: 20px; }
+@media (max-width: 600px) {
+    body.has-hero .category-nav { gap: 8px; }
+    body.has-hero .btn-cat { padding: 8px 12px; font-size: 0.75rem; flex-grow: 0; min-height: 40px; }
+}
+/* Letzter Block nicht direkt am Footer kleben lassen */
+body.has-hero main.section { padding-bottom: 0; }
+body.has-hero main > .content-block:last-child { margin-bottom: 0 !important; }
+
+/* FAQ: schmale Liste mittig statt links mit leerem Rand */
+body.has-hero .faq-list { margin-left: auto; margin-right: auto; }
+
+/* Video-Platzhalter mit eigenem Vorschaubild (kommt von uns, nicht von
+   YouTube; das Video lädt weiterhin erst nach Zustimmung) */
+.consent-overlay.consent-poster {
+    background:
+        linear-gradient(to top, rgba(10, 25, 47, 0.85) 0%, rgba(10, 25, 47, 0.25) 55%, rgba(10, 25, 47, 0.1) 100%),
+        var(--poster) center / cover no-repeat;
+    align-items: flex-end;
+}
+.consent-poster .consent-message .consent-icon { display: none; }
+.consent-poster .consent-message { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.consent-poster .consent-message p { font-size: 0.78rem; opacity: 0.85; order: 2; margin: 6px 0 0; }
+.consent-poster .consent-accept-btn { order: 1; }
+.consent-poster .consent-accept-btn::before { content: '▶'; margin-right: 8px; font-size: 0.8em; }
+
+/* Kennzahlenzeile (Über uns) und zweispaltiger Einleitungstext */
+.stat-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 28px 0 40px;
+    border-top: 1px solid rgba(15, 52, 96, 0.12);
+    border-bottom: 1px solid rgba(15, 52, 96, 0.12);
+    text-align: left;
+}
+.stat { padding: 22px 20px; }
+.stat + .stat { border-left: 1px solid rgba(15, 52, 96, 0.12); }
+.stat strong { display: block; font-size: clamp(1.3rem, 2.2vw, 1.9rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; color: var(--primary); }
+.stat span { font-size: 0.85rem; color: var(--text-light); }
+.intro-columns { column-count: 2; column-gap: 48px; text-align: left; }
+.intro-columns p { break-inside: avoid; margin-top: 0; }
+@media (max-width: 768px) {
+    .stat-row { grid-template-columns: 1fr 1fr; }
+    .stat:nth-child(3) { border-left: 0; }
+    .stat:nth-child(n+3) { border-top: 1px solid rgba(15, 52, 96, 0.12); }
+    .intro-columns { column-count: 1; }
+}
+
+/* Ausbildung: Zitat frei stehend statt im Kasten */
+body.has-hero .quote-wrapper {
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+    margin-bottom: 56px;
+}
+body.has-hero .quote-text {
+    font-size: clamp(1.25rem, 2.2vw, 1.7rem);
+    font-style: normal;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.45;
+}
+body.has-hero .quote-author { font-size: 0.78rem; letter-spacing: 0.16em; color: var(--accent); }
+
+/* Ausbildung: fünf Schritte als waagrechte Zeitleiste (Desktop) */
+@media (min-width: 900px) {
+    .ausbildung-steps {
+        display: grid !important;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 28px;
+        max-width: 1100px !important;
+        position: relative;
+    }
+    .ausbildung-steps::before {
+        content: '';
+        position: absolute;
+        top: 18px;
+        left: 18px;
+        right: 10%;
+        height: 2px;
+        background: linear-gradient(to right, var(--accent), rgba(var(--accent-rgb), 0.15));
+    }
+    .ausbildung-steps > div {
+        flex-direction: column;
+        margin-bottom: 0 !important;
+    }
+    .ausbildung-steps > div > span {
+        position: relative;
+        z-index: 1;
+        margin: 0 0 16px 0 !important;
+        box-shadow: 0 0 0 6px var(--bg-light);
+    }
+}
+
+/* Startseiten-Hero: Saison-Hinweis, Bewertung und Wetter als ruhige Leiste
+   am unteren Bildschirmrand, damit oben nur Headline und Buttons wirken */
+.hero-foot {
+    position: absolute;
+    left: 0; right: 0; bottom: 28px;
+    z-index: 3;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    gap: 24px;
+    text-align: left;
+}
+.hero-foot .hero-status { margin: 0; max-width: 420px; }
+.hero-foot .review-trigger { margin: 0; }
+.hero-foot .weather-widget { justify-self: end; margin: 0; }
+.hero .hero-actions { margin-bottom: 0; }
+@media (max-width: 768px) {
+    .hero-foot {
+        position: relative;
+        bottom: auto;
+        grid-template-columns: 1fr;
+        justify-items: center;
+        text-align: center;
+        margin-top: 36px;
+        padding: 0;
+    }
+    .hero-foot .weather-widget { justify-self: center; }
+    .hero { flex-direction: column; }
 }
 
 /* Scroll-Reveal (initScrollReveal) */
@@ -1732,6 +1886,64 @@ footer {
     transform: translateY(-3px);
 }
 
+/* === Footer in Spalten (Verein · Kontakt · Schnellzugriff · Für Piloten) === */
+footer { overflow: hidden; padding: 72px 0 28px; }
+footer .footer-layout {
+    grid-template-columns: 1.3fr 1fr 1fr 1fr;
+    gap: 40px;
+    align-items: start;
+    text-align: left;
+}
+.footer-col p { margin: 0 0 10px; line-height: 1.6; }
+.footer-kicker {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px !important;
+}
+.footer-name { color: var(--white); font-weight: 700; font-size: 1.05rem; }
+.footer-link-accent { color: var(--white); font-weight: 600; }
+.footer-link-accent:hover { color: var(--accent); }
+footer .footer-contact { margin-bottom: 8px; }
+footer .footer-contact a { font-size: 1rem; line-height: 1.9; }
+footer .footer-socials { justify-content: flex-start; margin: 4px 0 0 -10px; gap: 4px; }
+.footer-links { display: flex; flex-direction: column; gap: 6px; }
+.footer-links a { color: #b0b0b0; }
+.footer-links a:hover { color: var(--accent); }
+.footer-col-funk { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+footer .footer-info-img { max-width: 180px; }
+footer .footer-bottom {
+    margin-top: 56px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    text-align: left;
+}
+.footer-legal { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.footer-legal a { color: #b0b0b0; }
+.footer-legal a:hover { color: var(--accent); }
+.footer-copy { margin: 0; color: #8a8aa0; }
+/* Flieger als ruhiges Wasserzeichen innerhalb des Footers */
+footer .footer-bg-flieger {
+    height: 125%;
+    max-height: none;
+    bottom: -12%;
+    right: -2%;
+    opacity: 0.22;
+}
+@media (max-width: 992px) {
+    footer .footer-layout { grid-template-columns: 1fr 1fr; gap: 36px; text-align: left; }
+    footer .footer-col-left, footer .footer-col-right { align-items: flex-start; }
+}
+@media (max-width: 560px) {
+    footer .footer-layout { grid-template-columns: 1fr; }
+    footer .footer-bottom { flex-direction: column; align-items: flex-start; }
+}
+
 .video-container {
     position: relative;
     padding-bottom: 56.25%;
@@ -1943,7 +2155,35 @@ footer {
 .data-list { list-style: none; padding: 0; }
 .data-list li { margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 15px; }
 .data-list strong { color: var(--primary); display: block; }
-.highlight-box { background-color: #fff8ec; border: 1px solid #f3e2b3; padding: 18px 20px; margin-top: 20px; border-radius: 8px; }
+/* Hinweise ohne Kasten: Kennzeile in Versalien (erstes strong/h4), darunter der Text */
+.highlight-box { margin-top: 28px; padding: 0; }
+.highlight-box > strong:first-child,
+.highlight-box > h4:first-child {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+.highlight-box > strong:first-child::before,
+.highlight-box > h4:first-child::before {
+    content: '';
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+.highlight-box.highlight-warn > h4:first-child { color: var(--warn-red); }
+.highlight-box p { margin: 0 0 8px; }
+.highlight-link { color: var(--primary); font-weight: 700; border-bottom: 2px solid var(--accent); }
+.highlight-link:hover { color: var(--accent); }
+/* Optionale Formularfelder (KI-Text): Kennzeile + feine Linie oben, kein Kasten */
+fieldset.form-optional { border: 0; border-top: 1px solid rgba(15, 52, 96, 0.12); margin: 28px 0 0; padding: 18px 0 4px; }
+fieldset.form-optional > legend { padding: 0 12px 0 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
 
 .slideshow-container {
     max-width: 100%;

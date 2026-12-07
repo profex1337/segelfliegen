@@ -40,19 +40,21 @@ const headerHTML = `
 const footerHTML = `
 <div class="container">
     <div class="footer-layout">
-        <!-- LINKS: Info Bilder (untereinander, enger zusammen) -->
-        <div class="footer-col-left">
-            <img src="images/altdorf_radio.png" alt="Altdorf Radio 129.980" class="footer-info-img">
-            <img src="images/koordinaten.png" alt="Koordinaten" class="footer-info-img">
+        <!-- Verein & Flugplatz -->
+        <div class="footer-col footer-col-verein">
+            <p class="footer-kicker">Segelflugplatz Altdorf-Hagenhausen</p>
+            <p class="footer-name">Segelflieger im Post-SV Nürnberg e.V.</p>
+            <p>Hagenhausener Straße<br>92348 Berg</p>
+            <a href="uber-uns.html#Anfahrt" class="footer-link-accent">Anfahrt →</a>
         </div>
 
-        <!-- MITTE: Kontakt & Social Media -->
-        <div class="footer-col-center">
+        <!-- Kontakt & Social Media -->
+        <div class="footer-col">
+            <p class="footer-kicker">Kontakt</p>
             <div class="footer-contact">
-                <a href="tel:+499189310" style="display: block; margin-bottom: 5px;">📞 +49 9189 310</a>
-                <a href="mailto:info@segelfliegen-altdorf.de" style="display: block;">📧 info@segelfliegen-altdorf.de</a>
+                <a href="tel:+499189310">+49 9189 310</a>
+                <a href="mailto:info@segelfliegen-altdorf.de">info@segelfliegen-altdorf.de</a>
             </div>
-            
             <div class="footer-socials">
                 <a href="https://www.facebook.com/Segelflieger.PostSV/?locale=de_DE" target="_blank" rel="noopener noreferrer" title="Facebook" aria-label="Folge uns auf Facebook">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path></svg>
@@ -66,25 +68,39 @@ const footerHTML = `
             </div>
         </div>
 
-        <!-- RECHTS: Logo SPN (Overlapping) -->
-        <div class="footer-col-right">
-            <!-- Logo replaced by background image -->
+        <!-- Schnellzugriff -->
+        <div class="footer-col">
+            <p class="footer-kicker">Schnellzugriff</p>
+            <nav class="footer-links" aria-label="Schnellzugriff">
+                <a href="mitfliegen.html#gutschein">Gutschein bestellen</a>
+                <a href="mitfliegen.html#preise">Gastflug-Preise</a>
+                <a href="ausbildung.html">Fliegen lernen</a>
+                <a href="veranstaltungen.html">Veranstaltungen</a>
+                <a href="kontakt.html">Kontakt</a>
+            </nav>
+        </div>
+
+        <!-- Funk & Koordinaten (für Piloten) -->
+        <div class="footer-col footer-col-funk">
+            <p class="footer-kicker">Für Piloten</p>
+            <img src="images/altdorf_radio.png" alt="Altdorf Radio 129.980" class="footer-info-img">
+            <img src="images/koordinaten.png" alt="Koordinaten" class="footer-info-img">
         </div>
     </div>
 
     <div class="footer-bottom">
         <a href="widerruf.html" class="footer-widerruf">Vertrag widerrufen</a>
-        <br><br>
-        <a href="impressum.html" style="margin:0 10px; color: #b0b0b0;">Impressum</a> |
-        <a href="datenschutz.html" style="margin:0 10px; color: #b0b0b0;">Datenschutz</a> |
-        <a href="#" id="cookie-settings-link" style="margin:0 10px; color: #b0b0b0; cursor:pointer; white-space:nowrap;">Cookies verwalten</a> |
-        <a href="intern.html" id="nav-intern" style="margin:0 10px; color: #b0b0b0;">Intern</a>
-        <br><br>
-        &copy; 2026 Segelflieger im Post-SV Nürnberg e.V.
+        <div class="footer-legal">
+            <a href="impressum.html">Impressum</a>
+            <a href="datenschutz.html">Datenschutz</a>
+            <a href="#" id="cookie-settings-link">Cookies verwalten</a>
+            <a href="intern.html" id="nav-intern">Intern</a>
+        </div>
+        <p class="footer-copy">&copy; 2026 Segelflieger im Post-SV Nürnberg e.V.</p>
     </div>
 </div>
 
-<img src="images/spn_flieger.png" alt="Segelflieger" class="footer-bg-flieger">
+<img src="images/spn_flieger.png" alt="" aria-hidden="true" class="footer-bg-flieger">
 
 `;
 
