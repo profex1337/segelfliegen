@@ -76,6 +76,11 @@ body {
     padding-top: var(--header-height);
 }
 
+/* Vollbreite Hintergründe rechnen mit 100vw; das enthält unter Windows den
+   senkrechten Scrollbalken und würde sonst einen waagrechten erzeugen.
+   clip statt hidden: kein eigener Scroll-Container, sticky bleibt intakt. */
+html, body { overflow-x: clip; }
+
 h1, h2, h3, h4 {
     font-family: 'Montserrat', sans-serif;
     font-weight: 700;
