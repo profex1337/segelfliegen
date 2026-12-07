@@ -249,6 +249,8 @@ document.addEventListener('DOMContentLoaded', () => {
     initForms();
     initSwipeNavigation();
     initTransparentHeader();
+    initHeroScroll();
+    initScrollReveal();
     initGliderUnderline();
     initSkipLink();
 
@@ -1024,6 +1026,136 @@ function initTransparentHeader() {
         }
     }, { passive: true });
     update();
+}
+
+// Hero-Scroll (Startseite): Der Hero bleibt stehen (sticky), der Inhalt
+// schiebt sich mit harter Kante darüber. Dabei zoomt das Video leicht,
+// der Hero-Text gleitet nach oben weg und wird unscharf. Fortschritt 0 bis 1
+// als CSS-Variable --hero-p; ist der Hero höher als der Bildschirm (Mobil),
+// bleibt er erst stehen, wenn sein unteres Ende erreicht ist.
+function initHeroScroll() {
+    const hero = document.querySelector('.hero');
+    if (!hero) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    document.body.classList.add('hero-scroll');
+    let ticking = false;
+    const setTop = () => {
+        hero.style.top = Math.min(0, window.innerHeight - hero.offsetHeight) + 'px';
+    };
+    const update = () => {
+        const h = hero.offsetHeight;
+        const p = Math.min(1, Math.max(0, window.scrollY / h));
+        document.documentElement.style.setProperty('--hero-p', p.toFixed(3));
+        ticking = false;
+    };
+    window.addEventListener('scroll', () => {
+        if (!ticking) { requestAnimationFrame(update); ticking = true; }
+    }, { passive: true });
+    window.addEventListener('resize', () => { setTop(); update(); });
+    setTop();
+    update();
+    initHeroSnap(hero);
+}
+
+// Hero-Snap (wie KYTH): Ein Dreh am Mausrad (oder Pfeil/Bild/Leertaste) auf
+// dem Hero gleitet in einem Zug zum nächsten Teil der Seite; vom Anfang des
+// Inhalts nach oben wieder zurück zum Hero. Weiter unten scrollt die Seite
+// normal. Touch bleibt nativ (Mobil wird ohnehin mit dem Finger geschoben).
+function initHeroSnap(hero) {
+    let animating = false;
+    let lastWheel = 0;
+    let lockUntilQuiet = false;   // Trackpad-Nachlauf nach der Animation schlucken
+
+    const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const glideTo = (target) => {
+        const start = window.scrollY;
+        const dist = target - start;
+        if (Math.abs(dist) < 2) return;
+        const duration = 950;
+        const t0 = performance.now();
+        animating = true;
+        const step = (now) => {
+            const t = Math.min(1, (now - t0) / duration);
+            window.scrollTo({ top: start + dist * ease(t), behavior: 'instant' });
+            if (t < 1) { requestAnimationFrame(step); return; }
+            animating = false;
+            lockUntilQuiet = true;
+        };
+        requestAnimationFrame(step);
+    };
+    // Gibt das Ziel zurück, wenn in diese Richtung gesnappt werden soll, sonst null
+    const snapTarget = (down) => {
+        const y = window.scrollY;
+        const h = hero.offsetHeight;
+        if (down && y < h - 2) return h;
+        if (!down && y > 0 && y <= h + 2) return 0;
+        return null;
+    };
+
+    window.addEventListener('wheel', (e) => {
+        const now = performance.now();
+        const gap = now - lastWheel;
+        lastWheel = now;
+        if (e.ctrlKey) return; // Zoom-Geste nicht abfangen
+        if (animating) { e.preventDefault(); return; }
+        if (lockUntilQuiet) {
+            if (gap < 200) { e.preventDefault(); return; }
+            lockUntilQuiet = false;
+        }
+        if (Math.abs(e.deltaY) < 2) return;
+        const target = snapTarget(e.deltaY > 0);
+        if (target === null) return;
+        e.preventDefault();
+        glideTo(target);
+    }, { passive: false });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const el = document.activeElement;
+        if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(el.tagName))) return;
+        let down = null;
+        if (['ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !e.shiftKey)) down = true;
+        if (['ArrowUp', 'PageUp'].includes(e.key) || (e.key === ' ' && e.shiftKey)) down = false;
+        if (down === null) return;
+        if (animating) { e.preventDefault(); return; }
+        const target = snapTarget(down);
+        if (target === null) return;
+        e.preventDefault();
+        glideTo(target);
+    });
+}
+
+// Scroll-Reveal: Abschnittstitel und Karten steigen beim Hereinscrollen
+// leicht auf (nur transform/opacity). Ohne JS oder bei reduzierter
+// Bewegung bleibt alles sofort sichtbar.
+function initScrollReveal() {
+    if (!document.querySelector('.hero')) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!('IntersectionObserver' in window)) return;
+
+    const targets = document.querySelectorAll('.hero ~ .section .section-title, .hero ~ .section .card, .hero ~ .section .news-card-grid');
+    const io = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+            if (!e.isIntersecting) return;
+            const el = e.target;
+            el.classList.add('rv-in');
+            io.unobserve(el);
+            // Danach aufräumen, damit Hover-Übergänge der Karten wieder normal laufen
+            setTimeout(() => {
+                el.classList.remove('rv', 'rv-in');
+                el.style.transitionDelay = '';
+            }, 1200);
+        });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    targets.forEach(el => {
+        el.classList.add('rv');
+        if (el.classList.contains('card')) {
+            const i = Array.prototype.indexOf.call(el.parentNode.children, el);
+            el.style.transitionDelay = (i % 3) * 0.12 + 's';
+        }
+        io.observe(el);
+    });
 }
 
 // Swipe-Navigation: auf Mobil per Wischen zwischen den Hauptseiten wechseln

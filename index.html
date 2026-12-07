@@ -88,11 +88,11 @@
 
         <div class="hero-content">
             <h1>Erlebe die Faszination des Fliegens hautnah!</h1>
-            <p style="font-size: 1.5rem; font-weight: bold; margin-bottom: 20px; color: #fff;">Dein Ziel für unvergessliche Flugerlebnisse</p>
-            <p>Gastflüge im Motor- oder Segelflugzeug<br>Professionelle Flugausbildung mit engagierten Fluglehrern</p>
-            
-            <div id="hero-seasonal-box" style="margin-top: 15px; margin-bottom: 30px; background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; display: inline-block; backdrop-filter: blur(5px);">
-                <p style="margin: 0;" id="hero-seasonal-text"><strong>Komm am Wochenende vorbei!</strong><br>Für kühle Getränke, Eis, Kaffee und Kuchen ist in den Sommermonaten immer gesorgt!</p>
+            <p class="hero-sub">Dein Ziel für unvergessliche Flugerlebnisse</p>
+            <p class="hero-lead">Gastflüge im Motor- oder Segelflugzeug<br>Professionelle Flugausbildung mit engagierten Fluglehrern</p>
+
+            <div id="hero-seasonal-box" class="hero-status">
+                <p id="hero-seasonal-text"><strong>Komm am Wochenende vorbei!</strong><br>Für kühle Getränke, Eis, Kaffee und Kuchen ist in den Sommermonaten immer gesorgt!</p>
             </div>
             <script>
                 (function() {
@@ -100,20 +100,16 @@
                     var el = document.getElementById('hero-seasonal-text');
                     if (m >= 3 && m <= 9) return; // Apr–Okt: Standard-Text beibehalten
                     if (m === 2) { // März
-                        el.innerHTML = '<strong>Die Saison hat begonnen!</strong><br>Bei gutem Wetter sind wir ab sofort wieder am Platz — komm vorbei!';
+                        el.innerHTML = '<strong>Die Saison hat begonnen!</strong><br>Bei gutem Wetter sind wir ab sofort wieder am Platz. Komm vorbei!';
                     } else { // Nov–Feb
-                        el.innerHTML = '<strong>Vorfreude auf die neue Saison!</strong><br>Ab März starten wir bei gutem Wetter wieder durch — halte dich auf dem Laufenden!';
+                        el.innerHTML = '<strong>Vorfreude auf die neue Saison!</strong><br>Ab März starten wir bei gutem Wetter wieder durch. Halte dich auf dem Laufenden!';
                     }
                 })();
             </script>
-            <br>
-            
-            <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center;">
+            <div class="hero-actions">
                 <a href="mitfliegen.html#gutschein" class="btn">Gutschein bestellen</a>
-                <a href="kontakt.html?betreff=Gastflug#kontakt-formular" class="btn" style="background: transparent; border: 2px solid rgba(255,255,255,0.55); box-shadow: none; font-weight: 600;">Gastflug anfragen</a>
+                <a href="kontakt.html?betreff=Gastflug#kontakt-formular" class="btn btn-ghost">Gastflug anfragen</a>
             </div>
-            
-            <br>
 
             <div class="review-trigger" id="review-trigger-btn" title="Bewertungen ansehen">
                 <div class="review-stars">

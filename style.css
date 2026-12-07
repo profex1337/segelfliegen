@@ -81,6 +81,8 @@ h1, h2, h3, h4 {
     font-weight: 700;
     color: var(--primary);
     margin-top: 0;
+    line-height: 1.2;           /* statt der Fließtext-Zeilenhöhe 1.7: mehrzeilige Titel kompakter */
+    letter-spacing: -0.015em;
 }
 
 a { text-decoration: none; color: inherit; transition: color 0.3s ease; }
@@ -361,7 +363,7 @@ header {
 .hero {
     position: relative;
 
-    min-height: 80vh;
+    min-height: calc(100svh - var(--header-height)); /* Hero füllt den ersten Bildschirm, harte Kante am unteren Rand */
     background-color: var(--bg-light);
     display: flex;
     align-items: center;
@@ -375,21 +377,46 @@ header {
     height: auto;
 }
 
-/* Weicher Auslauf in den Seitenhintergrund (analog Unterseiten) */
-.hero::after {
-    content: '';
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 45%;
-    background: linear-gradient(to bottom,
-        rgba(244, 246, 248, 0) 0%,
-        rgba(244, 246, 248, 0.05) 30%,
-        rgba(244, 246, 248, 0.25) 55%,
-        rgba(244, 246, 248, 0.6) 75%,
-        rgba(244, 246, 248, 0.9) 90%,
-        var(--bg-light) 100%);
-    z-index: 2;
-    pointer-events: none;
+/* Hero-Scroll (initHeroScroll): Hero bleibt stehen, der Inhalt schiebt sich
+   mit harter Kante darüber; Video zoomt, Text gleitet weg und verschwimmt. */
+body.hero-scroll {
+    padding-top: 0;
+}
+body.hero-scroll .hero {
+    position: sticky;
+    z-index: 0;
+    min-height: 100svh;
+    padding-top: calc(var(--header-height) + 40px);
+}
+/* Hintergrund auf volle Fensterbreite, auch wenn die Section selbst ein
+   schmaler .container ist (Schatten-Trick + seitlich geöffneter clip-path) */
+body.hero-scroll .hero ~ section {
+    position: relative;
+    z-index: 1;
+    background-color: var(--bg-light);
+    box-shadow: 0 0 0 100vmax var(--bg-light);
+    clip-path: inset(-1px -100vmax 0); /* 1px nach oben: keine Haarlinie an Subpixel-Nähten */
+}
+body.hero-scroll .hero-video {
+    transform: scale(calc(1 + var(--hero-p, 0) * 0.1));
+    filter: brightness(calc(1 - var(--hero-p, 0) * 0.45));
+    will-change: transform;
+}
+body.hero-scroll .hero-content {
+    transform: translateY(calc(var(--hero-p, 0) * -70px));
+    opacity: calc(1 - var(--hero-p, 0) * 1.4);
+    filter: blur(calc(var(--hero-p, 0) * 8px));
+}
+
+/* Scroll-Reveal (initScrollReveal) */
+.rv {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.rv.rv-in {
+    opacity: 1;
+    transform: none;
 }
 
 .hero-video {
@@ -400,7 +427,11 @@ header {
 .hero-overlay {
     position: absolute;
     top: 0; left: 0; width: 100%; height: 100%;
-    background: rgba(15, 52, 96, 0.5);
+    /* Dunkel nur dort, wo Text steht (Mitte) und oben hinter dem Header;
+       an den Rändern bleibt das Video klarer als mit flacher Fläche */
+    background:
+        linear-gradient(to bottom, rgba(10, 30, 56, 0.45) 0%, rgba(10, 30, 56, 0) 25%),
+        radial-gradient(ellipse 65% 60% at 50% 52%, rgba(15, 52, 96, 0.58) 0%, rgba(15, 52, 96, 0.34) 100%);
     z-index: 1;
 }
 
@@ -412,14 +443,69 @@ header {
 }
 .hero h1 {
     color: var(--white);
-    font-size: 3.5rem;
-    margin-bottom: 20px;
-    text-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    font-size: clamp(2.4rem, 5.2vw, 4.2rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin-bottom: 22px;
+    text-shadow: 0 2px 30px rgba(0, 0, 0, 0.25);
 }
 .hero p {
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     margin-bottom: 40px;
     opacity: 0.9;
+}
+.hero .hero-sub {
+    font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+    font-weight: 600;
+    margin-bottom: 14px;
+    opacity: 1;
+}
+.hero .hero-lead {
+    line-height: 1.6;
+    margin-bottom: 34px;
+}
+/* Saisonhinweis als Statuszeile: Mono-artige Versalien-Zeile mit Punkt, ohne Kasten */
+.hero-status { margin-bottom: 34px; }
+.hero-status p {
+    margin: 0;
+    font-size: 0.98rem;
+    line-height: 1.6;
+}
+.hero-status strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--white);
+    margin-bottom: 4px;
+}
+.hero-status strong::before {
+    content: '';
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+}
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 26px;
+}
+.btn.btn-ghost {
+    background: transparent;
+    border: 1.5px solid rgba(255, 255, 255, 0.6);
+    box-shadow: none;
+}
+.btn.btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: var(--white);
 }
 
 
@@ -647,8 +733,10 @@ header {
 .page-header p { color: rgba(255,255,255,0.92); font-size: 1.2rem; margin-top: 10px; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5); }
 
 
-.section { padding: 60px 0; }
-.section-title { text-align: center; margin-bottom: 60px; }
+.section { padding: clamp(64px, 8vw, 104px) 0; }
+.section-title { text-align: center; margin-bottom: 56px; }
+.section-title h2 { font-size: clamp(1.7rem, 3vw, 2.3rem); font-weight: 800; letter-spacing: -0.025em; }
+.section-title p { color: var(--text-light); max-width: 640px; margin-left: auto; margin-right: auto; }
 
 .content-block {
     background: var(--white);
@@ -711,13 +799,16 @@ header {
     border: none;
     cursor: pointer;
     text-transform: uppercase;
-    letter-spacing: 1px;
-    box-shadow: 0 5px 15px rgba(var(--accent-rgb), 0.4);
+    letter-spacing: 0.08em;
+    font-size: 0.92rem;
+    box-shadow: 0 8px 22px -6px rgba(var(--accent-rgb), 0.55);
     transform: translateY(0);
+    transition: background-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 }
 .btn:hover {
     background-color: var(--accent-hover);
-    transform: translateY(-3px);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px -8px rgba(var(--accent-rgb), 0.65);
 }
 
 
@@ -731,13 +822,18 @@ header {
     background: var(--white);
     border-radius: var(--radius);
     overflow: hidden;
-    box-shadow: var(--shadow);
-    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    box-shadow: 0 1px 2px rgba(15, 52, 96, 0.04), 0 10px 30px -12px rgba(15, 52, 96, 0.14);
+    border: 1px solid rgba(15, 52, 96, 0.06);
+    transition: transform 0.35s ease, box-shadow 0.35s ease;
     height: 100%;
     display: flex;
     flex-direction: column;
 }
-.card:hover { transform: translateY(-5px); }
+.card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 2px 4px rgba(15, 52, 96, 0.05), 0 22px 44px -16px rgba(15, 52, 96, 0.24);
+}
+.card:hover .card-img-top img { transform: scale(1.04); }
 
 .card-img-top { 
     height: 250px; 
@@ -1879,7 +1975,7 @@ body.admin-mode .delete-btn { display: inline-block; }
     
     .hero {
         height: auto;
-        min-height: 80vh;
+        min-height: 100svh;
         padding-top: 60px;
         padding-bottom: 60px;
     }
