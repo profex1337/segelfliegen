@@ -1028,17 +1028,32 @@ function initTransparentHeader() {
     update();
 }
 
-// Hero-Scroll (Startseite): Der Hero bleibt stehen (sticky), der Inhalt
-// schiebt sich mit harter Kante darüber. Dabei zoomt das Video leicht,
+// Hero-Scroll (alle Seiten mit Video-Hero): Der Hero bleibt stehen (sticky),
+// der Inhalt schiebt sich mit harter Kante darüber. Dabei zoomt das Video leicht,
 // der Hero-Text gleitet nach oben weg und wird unscharf. Fortschritt 0 bis 1
 // als CSS-Variable --hero-p; ist der Hero höher als der Bildschirm (Mobil),
 // bleibt er erst stehen, wenn sein unteres Ende erreicht ist.
 function initHeroScroll() {
-    const hero = document.querySelector('.hero');
+    const hero = document.querySelector('.hero, .video-header');
     if (!hero) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     document.body.classList.add('hero-scroll');
+    hero.classList.add('js-hero');
+    // Alles, was danach kommt, schiebt sich über den Hero (Startseite: Sections, Unterseiten: main)
+    let next = hero.nextElementSibling;
+    while (next) {
+        if (/^(MAIN|SECTION)$/.test(next.tagName)) next.classList.add('hero-follow');
+        next = next.nextElementSibling;
+    }
+    // Rechtstexte: flacher Hero, damit der Text schnell kommt
+    if (/(impressum|datenschutz|widerruf)\.html/.test(location.pathname)) document.body.classList.add('hero-compact');
+    // Kategorie-Leiste ragt um ihre eigene Höhe ins Video (bricht mobil ggf. um)
+    const catNav = document.querySelector('.hero-follow > .category-nav');
+    const setCatNav = () => {
+        if (catNav) catNav.parentNode.style.setProperty('--cat-nav-h', (catNav.offsetHeight + 24) + 'px');
+    };
+    setCatNav();
     let ticking = false;
     const setTop = () => {
         hero.style.top = Math.min(0, window.innerHeight - hero.offsetHeight) + 'px';
@@ -1052,7 +1067,7 @@ function initHeroScroll() {
     window.addEventListener('scroll', () => {
         if (!ticking) { requestAnimationFrame(update); ticking = true; }
     }, { passive: true });
-    window.addEventListener('resize', () => { setTop(); update(); });
+    window.addEventListener('resize', () => { setCatNav(); setTop(); update(); });
     setTop();
     update();
     initHeroSnap(hero);
@@ -1085,9 +1100,13 @@ function initHeroSnap(hero) {
         requestAnimationFrame(step);
     };
     // Gibt das Ziel zurück, wenn in diese Richtung gesnappt werden soll, sonst null
+    const catNav = document.querySelector('.hero-follow > .category-nav');
     const snapTarget = (down) => {
         const y = window.scrollY;
-        const h = hero.offsetHeight;
+        // Mit Kategorie-Leiste: so weit, dass der Inhalt unter Menü + angehefteter Leiste beginnt
+        const header = document.getElementById('main-header');
+        const offset = catNav ? (header ? header.offsetHeight : 0) + catNav.offsetHeight : 0;
+        const h = hero.offsetHeight - offset;
         if (down && y < h - 2) return h;
         if (!down && y > 0 && y <= h + 2) return 0;
         return null;
@@ -1126,15 +1145,14 @@ function initHeroSnap(hero) {
     });
 }
 
-// Scroll-Reveal: Abschnittstitel und Karten steigen beim Hereinscrollen
+// Scroll-Reveal: Abschnittstitel, Inhaltsblöcke und Karten steigen beim Hereinscrollen
 // leicht auf (nur transform/opacity). Ohne JS oder bei reduzierter
 // Bewegung bleibt alles sofort sichtbar.
 function initScrollReveal() {
-    if (!document.querySelector('.hero')) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!document.querySelector('.js-hero')) return;
     if (!('IntersectionObserver' in window)) return;
 
-    const targets = document.querySelectorAll('.hero ~ .section .section-title, .hero ~ .section .card, .hero ~ .section .news-card-grid');
+    const targets = document.querySelectorAll('.hero-follow .section-title, .hero-follow .card, .hero-follow .news-card-grid, .hero-follow > .content-block');
     const io = new IntersectionObserver((entries) => {
         entries.forEach(e => {
             if (!e.isIntersecting) return;

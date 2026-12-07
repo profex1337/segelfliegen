@@ -377,35 +377,144 @@ header {
     height: auto;
 }
 
-/* Hero-Scroll (initHeroScroll): Hero bleibt stehen, der Inhalt schiebt sich
-   mit harter Kante darüber; Video zoomt, Text gleitet weg und verschwimmt. */
+/* Hero-Scroll (initHeroScroll), auf allen Seiten mit Video-Hero gleich:
+   Hero (.js-hero = .hero bzw. .video-header) füllt den Bildschirm, bleibt
+   stehen, der Inhalt (.hero-follow) schiebt sich mit harter Kante darüber;
+   Video zoomt und dunkelt, Text gleitet weg und verschwimmt. */
 body.hero-scroll {
     padding-top: 0;
 }
-body.hero-scroll .hero {
+body.hero-scroll .js-hero {
     position: sticky;
     z-index: 0;
     min-height: 100svh;
+}
+body.hero-scroll .hero {
     padding-top: calc(var(--header-height) + 40px);
 }
-/* Hintergrund auf volle Fensterbreite, auch wenn die Section selbst ein
-   schmaler .container ist (Schatten-Trick + seitlich geöffneter clip-path) */
-body.hero-scroll .hero ~ section {
+/* Unterseiten: Inhalt mittig wie auf der Startseite, harte Kante statt Auslauf */
+body.hero-scroll .video-header {
+    padding: calc(var(--header-height) + 40px) 0 60px;
+    align-items: center;
+}
+body.hero-scroll .video-header::after {
+    display: none;
+}
+body.hero-scroll .page-hero-overlay {
+    background:
+        linear-gradient(to bottom, rgba(10, 30, 56, 0.45) 0%, rgba(10, 30, 56, 0) 25%),
+        radial-gradient(ellipse 65% 60% at 50% 52%, rgba(15, 52, 96, 0.58) 0%, rgba(15, 52, 96, 0.34) 100%);
+}
+body.hero-scroll .page-header h1 {
+    font-size: clamp(2.4rem, 5.2vw, 4.2rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    text-shadow: 0 2px 30px rgba(0, 0, 0, 0.25);
+}
+body.hero-scroll .page-header p {
+    font-size: clamp(1.15rem, 1.8vw, 1.45rem);
+    font-weight: 600;
+    margin-top: 16px;
+    text-shadow: 0 1px 16px rgba(0, 0, 0, 0.3);
+}
+/* Kategorie-Navigation steht unten im Video (erster Bildschirm) und heftet
+   sich beim Scrollen unter das Menü; Höhe misst initHeroScroll (--cat-nav-h) */
+body.hero-scroll .category-nav {
+    margin-top: calc(-1 * var(--cat-nav-h, 110px));
+}
+body.hero-scroll main.hero-follow:has(> .category-nav) {
+    padding-top: 0;
+}
+/* Rechtstexte (Impressum, Datenschutz, Widerruf): gleiches Design, flacher Hero */
+body.hero-scroll.hero-compact .js-hero {
+    min-height: 62svh;
+}
+/* Angeheftete Kategorie-Leiste über die volle Fensterbreite */
+body.hero-scroll .category-nav.stuck {
+    background: transparent;
+    box-shadow: none;
+}
+body.hero-scroll .category-nav.stuck::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    left: calc(50% - 50vw);
+    right: calc(50% - 50vw);
+    z-index: -1;
+    background: var(--white);
+    box-shadow: 0 6px 16px -8px rgba(15, 52, 96, 0.18);
+}
+/* Hintergrund auf volle Fensterbreite, auch wenn das Element selbst ein
+   schmaler .container ist. Als Pseudo-Element, damit die Kategorie-Leiste
+   nach oben ins Video ragen darf. */
+body.hero-scroll .hero-follow {
     position: relative;
     z-index: 1;
-    background-color: var(--bg-light);
-    box-shadow: 0 0 0 100vmax var(--bg-light);
-    clip-path: inset(-1px -100vmax 0); /* 1px nach oben: keine Haarlinie an Subpixel-Nähten */
 }
-body.hero-scroll .hero-video {
+body.hero-scroll .hero-follow::before {
+    content: '';
+    position: absolute;
+    top: -1px; bottom: 0;   /* 1px nach oben: keine Haarlinie an Subpixel-Nähten */
+    left: calc(50% - 50vw);
+    right: calc(50% - 50vw);
+    z-index: -1;
+    background-color: var(--bg-light);
+    pointer-events: none;
+}
+body.hero-scroll .hero-video,
+body.hero-scroll .page-hero-video {
     transform: scale(calc(1 + var(--hero-p, 0) * 0.1));
     filter: brightness(calc(1 - var(--hero-p, 0) * 0.45));
     will-change: transform;
 }
-body.hero-scroll .hero-content {
+body.hero-scroll .hero-content,
+body.hero-scroll .page-hero-content {
     transform: translateY(calc(var(--hero-p, 0) * -70px));
     opacity: calc(1 - var(--hero-p, 0) * 1.4);
     filter: blur(calc(var(--hero-p, 0) * 8px));
+}
+
+/* Menü über dem Hero (Desktop): Leiste unsichtbar, Menüpunkte weiß, die
+   Logo-Lasche hängt groß ins Video. Nach dem Gleiten milchig weiß, Lasche
+   kompakt. Die Flieger-Unterstreichung bleibt unverändert. */
+@media (min-width: 993px) {
+    body.hero-scroll header {
+        transition: background-color 0.4s ease, box-shadow 0.4s ease, backdrop-filter 0.4s ease;
+    }
+    body.hero-scroll:not(.scrolled) header {
+        background-color: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+    }
+    body.hero-scroll:not(.scrolled) .nav-menu a,
+    body.hero-scroll:not(.scrolled) .header-social-link {
+        color: var(--white);
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.35);
+    }
+    body.hero-scroll:not(.scrolled) .header-social-link svg {
+        filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35));
+    }
+    body.hero-scroll.scrolled header {
+        background-color: rgba(255, 255, 255, 0.88);
+    }
+    body.hero-scroll .logo {
+        transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease, padding 0.4s ease, border-radius 0.4s ease;
+    }
+    body.hero-scroll .logo img {
+        transition: transform 0.5s ease, height 0.4s ease;
+    }
+    body.hero-scroll.scrolled .logo {
+        padding: 10px 16px;
+        border-radius: 0 0 18px 18px;
+    }
+    body.hero-scroll.scrolled .logo:hover {
+        padding-bottom: 14px;
+    }
+    body.hero-scroll.scrolled .logo img {
+        height: 60px;
+    }
 }
 
 /* Scroll-Reveal (initScrollReveal) */
