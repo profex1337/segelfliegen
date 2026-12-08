@@ -2189,6 +2189,22 @@ footer .footer-bg-flieger {
 /* Optionale Formularfelder (KI-Text): Kennzeile + feine Linie oben, kein Kasten */
 fieldset.form-optional { border: 0; border-top: 1px solid rgba(15, 52, 96, 0.12); margin: 28px 0 0; padding: 18px 0 4px; }
 fieldset.form-optional > legend { padding: 0 12px 0 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+/* Gutschein-Bestellung: Live-Vorschau (mobil unter dem Grußtext, ab 1100 px rechts neben dem Formular, läuft mit) */
+.gutschein-vorschau { margin: 24px 0 0; }
+.gutschein-vorschau[hidden] { display: none; }
+.gutschein-vorschau canvas { display: block; width: 100%; height: auto; aspect-ratio: 297 / 210; background: var(--white); border-radius: 2px; box-shadow: 0 12px 32px rgba(15, 52, 96, 0.16), 0 2px 6px rgba(15, 52, 96, 0.08); cursor: zoom-in; }
+.gutschein-vorschau figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.gutschein-vorschau-kennung { display: inline-flex; align-items: center; gap: 10px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.gutschein-vorschau-kennung::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.gutschein-vorschau-zoom { background: none; border: 0; padding: 4px 0; font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--primary); border-bottom: 2px solid var(--accent); cursor: pointer; }
+.gutschein-vorschau-zoom:hover { color: var(--accent); }
+.gutschein-vorschau-hinweis { margin: 10px 0 0; font-size: 0.85rem; font-weight: 600; color: var(--warn-red); }
+@media (min-width: 1100px) {
+    .gutschein-bestellung { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+    .gutschein-bestellung > form { max-width: none !important; margin: 0 !important; }
+    .gutschein-vorschau-spalte { position: sticky; top: calc(var(--anchor-offset, calc(var(--header-height) + 90px)) + 16px); }
+    .gutschein-vorschau-spalte .gutschein-vorschau { margin-top: 0; }
+}
 
 .slideshow-container {
     max-width: 100%;

@@ -361,6 +361,7 @@
                 </div>
             </div>
 
+            <div class="gutschein-bestellung">
             <form data-emailjs="gutschein" style="max-width: 700px; margin: 0 auto;">
                 <input type="text" name="website_url" style="display:none !important;" tabindex="-1" autocomplete="off" aria-hidden="true">
 
@@ -461,6 +462,7 @@
                     <p style="font-size: 0.75rem; color: var(--text-light); margin-top: 6px;">Hinweis: Emojis können im gedruckten Gutschein (PDF) nicht dargestellt werden und werden dort ersetzt bzw. entfernt.</p>
                     <p style="font-size: 0.75rem; color: var(--text-light); margin-top: 6px;">Bei Nutzung der KI-Funktion werden deine Eingaben (Name, Flugart, Anlass, Schreibstil) zur Textgenerierung an die Claude API von Anthropic übermittelt. <a href="datenschutz.html" style="color: var(--primary);">Mehr erfahren</a></p>
                 </div>
+                <div id="gutschein-vorschau-mobil"></div>
 
                 <div class="checkbox-wrapper" style="margin-top: 25px;">
                     <input type="checkbox" id="gutschein-datenschutz" name="datenschutz" required>
@@ -472,6 +474,8 @@
                     <button type="submit" class="btn" style="min-width: 250px;">Gutschein bestellen</button>
                 </div>
             </form>
+                <aside class="gutschein-vorschau-spalte" id="gutschein-vorschau-desktop" aria-label="Vorschau des Gutscheins"></aside>
+            </div>
         </div>
 
 
@@ -626,11 +630,169 @@
             btn.disabled = false;
         }
 
-        document.getElementById('beispielgutschein-btn').addEventListener('click', function () {
-            if (typeof window.openLightbox === 'function') {
-                window.openLightbox('images/Gutscheinbeispiel.webp', 'Beispiel-Gutschein Rundflug');
+        // ===== Live-Vorschau des Gutscheins =====
+        // Gezeichnet mit gutschein-render.js, derselben Funktion, die im Admin-Bereich das echte PDF erzeugt.
+        // jsPDF (nur für die Zeilenumbrüche) und die Zeichendatei werden erst geladen, wenn das Formular in Sicht kommt.
+        (function () {
+            var BEISPIEL_TEXT = 'Mit diesem Gutschein für einen Flug am Flugplatz\nAltdorf-Hagenhausen gleitest Du der Freiheit entgegen.\nErlebe die Welt aus der Vogelperspektive und lass\nden Alltag einfach am Boden zurück.\nMöge dieser Ausflug in die Lüfte ein\nunvergessliches Abenteuer voller neuer Höhen werden.\n\nLass Dich tragen und genieße das Leben über den Wolken!';
+            var section = document.getElementById('gutschein');
+            var form = document.querySelector('form[data-emailjs="gutschein"]');
+            var mq = window.matchMedia('(min-width: 1100px)');
+            var bereit = null, geplant = false, lightboxUrl = null, figure, canvas, hinweis;
+
+            function ladeScript(src) {
+                return new Promise(function (resolve, reject) {
+                    var el = document.createElement('script');
+                    el.src = src; el.onload = resolve; el.onerror = reject;
+                    document.head.appendChild(el);
+                });
             }
-        });
+            function laden() {
+                if (!bereit) {
+                    bereit = (window.jspdf ? Promise.resolve() : ladeScript('lib/jspdf/jspdf.umd.min.js'))
+                        .then(function () { return window.Gutschein ? null : ladeScript('gutschein-render.js'); });
+                }
+                return bereit;
+            }
+            function pad(n) { return String(n).padStart(2, '0'); }
+
+            // Formularangaben so aufbereiten, wie der Admin-Bereich sie aus der Bestellung übernimmt
+            function daten() {
+                var sel = document.getElementById('gutschein-flugart');
+                var empfEl = document.getElementById('gutschein-empfaenger');
+                if (!sel || !empfEl) return null;
+                var opt = sel.options[sel.selectedIndex];
+                var gewaehlt = !!(opt && opt.value);
+                if (!gewaehlt) opt = Array.prototype.find.call(sel.options, function (o) { return o.value; });
+                if (!opt) return null;   // Preisliste noch nicht da
+                var base = parseFloat(opt.getAttribute('data-base')) || 0;
+                var perMin = parseFloat(opt.getAttribute('data-permin')) || 0;
+                var zusatz = (gewaehlt && perMin > 0) ? (parseInt(document.getElementById('gutschein-zusatzzeit').value, 10) || 0) : 0;
+                var desc = opt.getAttribute('data-description') || '';
+                var empf = empfEl.value.trim();
+                var gruss = document.getElementById('gutschein-grusstext').value.trim();
+                var now = new Date();
+                var gueltig = new Date(now); gueltig.setFullYear(gueltig.getFullYear() + 3);
+                return {
+                    recipient: empf || 'Jemand Besonderes',
+                    flightType: opt.value,
+                    greeting: (!empf && !gruss) ? BEISPIEL_TEXT : gruss,
+                    voucherNr: 'GS-' + now.getFullYear() + '-' + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes()),
+                    voucherValue: (base + zusatz * perMin).toFixed(2).replace('.', ','),
+                    validUntil: pad(gueltig.getDate()) + '.' + pad(gueltig.getMonth() + 1) + '.' + gueltig.getFullYear(),
+                    showValue: document.getElementById('gutschein-wert-anzeigen').checked,
+                    flugdauer: (zusatz > 0 ? desc + ' + ' + zusatz + ' Min. zusätzlich' : desc) || getFlugdauer(opt.value, zusatz)
+                };
+            }
+
+            // Gutschein in ein Canvas der Breite cssBreite zeichnen; Ergebnis von Gutschein.draw
+            function zeichne(ziel, cssBreite, dpr) {
+                var d = daten();
+                if (!d) return Promise.resolve(null);
+                return Gutschein.loadCanvasAssets(d.flightType).then(function (a) {
+                    var tmp = document.createElement('canvas');
+                    var r = Gutschein.draw(new Gutschein.CanvasDoc(tmp, cssBreite * dpr / 297), d, a);
+                    if (r.ok) {
+                        ziel.width = tmp.width; ziel.height = tmp.height;
+                        ziel.getContext('2d').drawImage(tmp, 0, 0);
+                    }
+                    r.recipient = d.recipient;
+                    return r;
+                });
+            }
+
+            function platzieren() {
+                var slot = document.getElementById(mq.matches ? 'gutschein-vorschau-desktop' : 'gutschein-vorschau-mobil');
+                if (slot && figure.parentNode !== slot) slot.appendChild(figure);
+            }
+
+            function aktualisieren() {
+                geplant = false;
+                if (!figure.isConnected || !figure.parentNode) return;
+                var breite = figure.clientWidth || (figure.parentNode && figure.parentNode.clientWidth) || 0;
+                if (!breite) return;
+                zeichne(canvas, breite, Math.min(window.devicePixelRatio || 1, 3)).then(function (r) {
+                    if (!r) return;
+                    hinweis.hidden = r.ok;
+                    if (r.ok) {
+                        figure.hidden = false;
+                        canvas.setAttribute('aria-label', 'Vorschau des Gutscheins für ' + r.recipient);
+                    }
+                });
+            }
+            function planen() {
+                if (geplant || !figure) return;
+                geplant = true;
+                requestAnimationFrame(aktualisieren);
+            }
+
+            function vergroessern() {
+                return laden().then(function () {
+                    var gross = document.createElement('canvas');
+                    return zeichne(gross, 1800, 1).then(function (r) {
+                        if (!r || !r.ok) return false;
+                        return new Promise(function (resolve) {
+                            gross.toBlob(function (blob) {
+                                if (!blob) { resolve(false); return; }
+                                if (lightboxUrl) URL.revokeObjectURL(lightboxUrl);
+                                lightboxUrl = URL.createObjectURL(blob);
+                                window.openLightbox(lightboxUrl, 'Dein Gutschein');
+                                resolve(true);
+                            }, 'image/png');
+                        });
+                    });
+                }).catch(function () { return false; });
+            }
+
+            function start() {
+                figure = document.createElement('figure');
+                figure.className = 'gutschein-vorschau';
+                figure.hidden = true;
+                figure.innerHTML = '<canvas role="img" aria-label="Vorschau des Gutscheins"></canvas>'
+                    + '<figcaption><span class="gutschein-vorschau-kennung">Vorschau</span>'
+                    + '<button type="button" class="gutschein-vorschau-zoom">Vergrößern</button></figcaption>'
+                    + '<p class="gutschein-vorschau-hinweis" role="alert" hidden>Der Grußtext ist zu lang für den Gutschein. Bitte kürzen.</p>';
+                canvas = figure.querySelector('canvas');
+                hinweis = figure.querySelector('.gutschein-vorschau-hinweis');
+                canvas.addEventListener('click', vergroessern);
+                figure.querySelector('.gutschein-vorschau-zoom').addEventListener('click', vergroessern);
+                platzieren();
+                mq.addEventListener('change', function () { platzieren(); planen(); });
+                if (form) {
+                    form.addEventListener('input', planen);
+                    form.addEventListener('change', planen);
+                }
+                // Preisliste kommt aus Firestore nach: neu zeichnen, sobald die Flugarten da sind
+                var sel = document.getElementById('gutschein-flugart');
+                if (sel) new MutationObserver(planen).observe(sel, { childList: true });
+                if (window.ResizeObserver) new ResizeObserver(planen).observe(figure);
+                // KI-Text wird per Skript eingesetzt und löst kein input-Ereignis aus
+                var gruss = document.getElementById('gutschein-grusstext');
+                if (gruss) {
+                    var letzter = gruss.value;
+                    setInterval(function () { if (gruss.value !== letzter) { letzter = gruss.value; planen(); } }, 400);
+                }
+                planen();
+            }
+
+            if (section && form && 'IntersectionObserver' in window) {
+                var io = new IntersectionObserver(function (eintraege) {
+                    if (!eintraege.some(function (e) { return e.isIntersecting; })) return;
+                    io.disconnect();
+                    laden().then(start).catch(function () {});
+                }, { rootMargin: '800px 0px' });
+                io.observe(section);
+            }
+
+            // Beispielgutschein: der echte Gutschein mit den bisherigen Angaben (ohne Angaben mit Beispieltext).
+            // Ohne Preisliste oder Zeichendatei bleibt es beim festen Beispielbild.
+            document.getElementById('beispielgutschein-btn').addEventListener('click', function () {
+                if (typeof window.openLightbox !== 'function') return;
+                vergroessern().then(function (ok) {
+                    if (!ok) window.openLightbox('images/Gutscheinbeispiel.webp', 'Beispiel-Gutschein Rundflug');
+                });
+            });
+        })();
     </script>
 </body>
 </html>
