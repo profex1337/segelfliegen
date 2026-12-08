@@ -108,8 +108,10 @@
                     if (m >= 3 && m <= 9) return; // Apr–Okt: Standard-Text beibehalten
                     if (m === 2) { // März
                         el.innerHTML = '<strong>Die Saison hat begonnen!</strong><br>Bei gutem Wetter sind wir ab sofort wieder am Platz. Komm vorbei!';
-                    } else { // Nov–Feb
-                        el.innerHTML = '<strong>Vorfreude auf die neue Saison!</strong><br>Ab März starten wir bei gutem Wetter wieder durch. Halte dich auf dem Laufenden!';
+                    } else if (m === 11) { // Dezember: Geschenkzeit
+                        el.innerHTML = '<strong>Noch kein Weihnachtsgeschenk?</strong><br>Ein Flug-Gutschein kommt per E-Mail und ist 3&nbsp;Jahre gültig.';
+                    } else { // Nov, Jan, Feb
+                        el.innerHTML = '<strong>Saisonstart im März</strong><br>Bis dahin gibt es Flug-Gutscheine, 3&nbsp;Jahre gültig.';
                     }
                 })();
             </script>
