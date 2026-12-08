@@ -1398,7 +1398,7 @@ exports.getGoogleReviews = onRequest(
 
 // Kein Scheduled Job nötig — getGoogleReviews aktualisiert den Cache bei Ablauf (24h) automatisch
 
-// ========== Gemini-Grußtext-Generator ==========
+// ========== KI-Grußtext-Generator (Claude) ==========
 
 const SCHREIBSTIL_WHITELIST = new Set([
   "",
@@ -1414,7 +1414,7 @@ const SCHREIBSTIL_WHITELIST = new Set([
 
 exports.generateGreetingText = onCall(
     {
-      secrets: ["GEMINI_API_KEY"],
+      secrets: ["ANTHROPIC_API_KEY"],
       cors: [
         "https://www.segelfliegenaltdorf.de",
         "https://segelfliegenaltdorf.de",
@@ -1440,7 +1440,14 @@ exports.generateGreetingText = onCall(
       const anlass = anlassRaw || "ohne bestimmten Anlass";
 
       const stilAnweisung = schreibstil ?
-        "Schreibe den Text im folgenden Stil: " + schreibstil + ". " :
+        "Schreibe den Text im folgenden Stil: " + schreibstil + ". " +
+          (schreibstil.includes("Dialekt") ?
+            "Schreibe den gesamten Text durchgehend in dieser Mundart, so wie man dort wirklich spricht, nicht auf Hochdeutsch. " +
+            (schreibstil.includes("fränkisch") ?
+              "Typisch Fränkisch (Mittelfranken, Raum Nürnberg): weiche Konsonanten (\"Bladz\", \"druggn\", \"Dooch\"), " +
+              "\"a weng\", \"fei\", \"gell\", \"des is\", \"mir\" statt \"wir\", \"edz\", \"ka\" statt \"kein\". " :
+              "") :
+            "") :
         "Schreibe 3-5 begeisternde Sätze. Verwende gerne Metaphern rund ums Fliegen, Freiheit und Abenteuer. ";
 
       const prompt = "Erstelle einen kreativen Gutscheintext für einen Flug-Gutschein mit folgenden Daten:\n" +
@@ -1453,43 +1460,33 @@ exports.generateGreetingText = onCall(
         "Gehe auf den Anlass und den Namen ein. " +
         "Beginne mit einer persönlichen Anrede (z.B. \"Lieber Hans,\"). " +
         (besteller ? "Ende mit einer persönlichen Grußformel vom Schenkenden (z.B. \"Dein " + besteller + "\"). " : "") +
-        "Schreibe NUR den Grußtext — keine Überschrift. " +
-        "Verwende KEINE Emojis und keine Sonderzeichen außerhalb üblicher Satzzeichen. " +
+        "Schreibe NUR den Grußtext, keine Überschrift. " +
+        "Verwende KEINE Emojis, keine Gedankenstriche (– oder —) und keine Sonderzeichen außerhalb üblicher Satzzeichen. " +
         "WICHTIG: Der Text darf MAXIMAL 600 Zeichen und MAXIMAL 8 Zeilen haben. Halte dich strikt an dieses Limit! Verwende Zeilenumbrüche sparsam. Sprache: Deutsch.";
 
       try {
-        const apiKey = process.env.GEMINI_API_KEY;
-        const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey;
-        const response = await fetch(url, {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({
-            contents: [{parts: [{text: prompt}]}],
-            generationConfig: {
-              temperature: 0.9,
-              maxOutputTokens: 1024,
-              thinkingConfig: {thinkingBudget: 0},
-            },
-          }),
+        // Lazy laden: hält den Kaltstart der übrigen Functions schlank
+        const Anthropic = require("@anthropic-ai/sdk").default;
+        const client = new Anthropic({apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 1});
+        const response = await client.beta.messages.create({
+          model: "claude-opus-5-5",
+          max_tokens: 2000,
+          output_config: {effort: "low"},
+          // Lehnt das Modell ab, übernimmt serverseitig automatisch ein anderes
+          betas: ["server-side-fallback-2026-07-01"],
+          fallbacks: "default",
+          messages: [{role: "user", content: prompt}],
         });
 
-        if (response.status === 429) {
-          throw new HttpsError("resource-exhausted", "Zu viele Anfragen. Bitte einen Moment warten.");
+        if (response.stop_reason === "refusal") {
+          console.error("Claude hat abgelehnt:", response.stop_details);
+          throw new HttpsError("internal", "Kein Text generiert.");
         }
 
-        const result = await response.json();
-        if (!response.ok) {
-          const msg = (result.error && result.error.message) || "Unbekannter Fehler";
-          console.error("Gemini API Fehler:", msg);
-          throw new HttpsError("internal", "Textgenerierung fehlgeschlagen.");
-        }
-
-        let text = result.candidates &&
-          result.candidates[0] &&
-          result.candidates[0].content &&
-          result.candidates[0].content.parts &&
-          result.candidates[0].content.parts[0] &&
-          result.candidates[0].content.parts[0].text;
+        let text = response.content
+            .filter((b) => b.type === "text")
+            .map((b) => b.text)
+            .join("");
 
         if (!text) {
           throw new HttpsError("internal", "Kein Text generiert.");
@@ -1503,6 +1500,9 @@ exports.generateGreetingText = onCall(
         return {text: text};
       } catch (e) {
         if (e instanceof HttpsError) throw e;
+        if (e && e.status === 429) {
+          throw new HttpsError("resource-exhausted", "Zu viele Anfragen. Bitte einen Moment warten.");
+        }
         console.error("generateGreetingText Fehler:", e);
         throw new HttpsError("internal", "Textgenerierung fehlgeschlagen.");
       }

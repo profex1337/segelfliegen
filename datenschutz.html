@@ -184,17 +184,17 @@
             <h4>Schriftarten (lokal gehostet)</h4>
             <p>Diese Website nutzt die Schriftarten Montserrat und Tangerine zur einheitlichen Darstellung. Die Schriftarten sind lokal auf unserem eigenen Server gespeichert. <strong>Es wird beim Laden der Schriftarten keine Verbindung zu externen Servern (z.&nbsp;B. Google) hergestellt</strong> und es werden keine personenbezogenen Daten an Dritte übertragen.</p>
 
-            <h4>Google Gemini API (KI-Grußtextgenerator)</h4>
-            <p>Auf unserer Seite &bdquo;Mitfliegen&ldquo; bieten wir bei der Gutschein-Bestellung eine optionale KI-Funktion zur Erstellung eines persönlichen Grußtextes an. Hierfür wird die <strong>Google Gemini API</strong> verwendet. Anbieter ist die Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland.</p>
-            <p><strong>Die KI-Funktion wird erst durch aktives Klicken auf den KI-Button ausgelöst.</strong> Ohne Ihre Aktion werden keine Daten an die Gemini API übertragen. Bei Nutzung der Funktion werden folgende von Ihnen eingegebene Daten an Google-Server übermittelt:</p>
+            <h4>Anthropic Claude API (KI-Grußtextgenerator)</h4>
+            <p>Auf unserer Seite &bdquo;Mitfliegen&ldquo; bieten wir bei der Gutschein-Bestellung eine optionale KI-Funktion zur Erstellung eines persönlichen Grußtextes an. Hierfür wird die <strong>Claude API</strong> verwendet. Anbieter ist die Anthropic PBC, 548 Market Street, PMB 90375, San Francisco, CA 94104, USA.</p>
+            <p><strong>Die KI-Funktion wird erst durch aktives Klicken auf den KI-Button ausgelöst.</strong> Ohne Ihre Aktion werden keine Daten an die Claude API übertragen. Bei Nutzung der Funktion werden folgende von Ihnen eingegebene Daten über unseren Server an Anthropic übermittelt:</p>
             <ul>
                 <li>Name des Gutschein-Empfängers</li>
                 <li>Gewählte Flugart</li>
                 <li>Anlass (sofern angegeben)</li>
                 <li>Name des Bestellers (sofern angegeben)</li>
             </ul>
-            <p>Diese Daten werden ausschließlich zur einmaligen Generierung des Grußtextes verwendet und nicht dauerhaft bei Google gespeichert. Google kann jedoch technische Daten (z.&nbsp;B. IP-Adresse) im Rahmen der API-Nutzung verarbeiten.</p>
-            <p>Die Nutzung erfolgt auf Grundlage Ihrer Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO, da die Funktion nur durch Ihre aktive Handlung ausgelöst wird. Weitere Informationen finden Sie in der <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener noreferrer">Nutzungsbedingungen der Gemini API</a> sowie der <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Datenschutzerklärung von Google</a>.</p>
+            <p>Diese Daten werden ausschließlich zur einmaligen Generierung des Grußtextes verwendet. Ihre IP-Adresse wird dabei nicht an Anthropic weitergegeben, da die Anfrage über unseren Server (Google Cloud Functions) läuft. Nach Angaben von Anthropic werden über die API übermittelte Daten nicht zum Training von KI-Modellen verwendet und spätestens nach 30 Tagen gelöscht. Die Übermittlung in die USA erfolgt auf Grundlage der Standardvertragsklauseln der EU-Kommission (Art. 46 Abs. 2 lit. c DSGVO).</p>
+            <p>Die Nutzung erfolgt auf Grundlage Ihrer Einwilligung gemäß Art. 6 Abs. 1 lit. a DSGVO, da die Funktion nur durch Ihre aktive Handlung ausgelöst wird. Weitere Informationen finden Sie in der <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noopener noreferrer">Datenschutzerklärung von Anthropic</a>.</p>
 
             <h4>QR-Code Generator (Zahlungsinformationen)</h4>
             <p>Bei der Bestellung eines Gutscheins mit Zahlungsart &bdquo;Überweisung&ldquo; wird ein QR-Code zur vereinfachten Banküberweisung angezeigt. Dieser wird über den externen Dienst <strong>QR Server</strong> (goqr.me, Anbieter: Denso Wave Inc.) generiert. Dabei wird eine Verbindung zu <code>api.qrserver.com</code> hergestellt, wobei die IP-Adresse des Nutzers übertragen werden kann. Die an den Dienst übermittelten Daten beschränken sich auf die technisch notwendigen Zahlungsinformationen (IBAN, Betrag, Verwendungszweck) in kodierter Form. Anbietersitz ist Japan, für das ein Angemessenheitsbeschluss der EU-Kommission gemäß Art. 45 DSGVO besteht.</p>
