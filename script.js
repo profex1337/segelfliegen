@@ -1076,8 +1076,12 @@ function initHeroScroll() {
         hero.style.top = Math.min(0, window.innerHeight - hero.offsetHeight) + 'px';
     };
     const update = () => {
+        // Ist der Hero höher als das Fenster (kleine Handys), beginnt das Wegblenden
+        // erst, wenn sein unteres Ende erreicht ist; sonst verblasst der Text,
+        // während man noch hindurch scrollt
         const h = hero.offsetHeight;
-        const p = Math.min(1, Math.max(0, window.scrollY / h));
+        const over = Math.max(0, h - window.innerHeight);
+        const p = Math.min(1, Math.max(0, (window.scrollY - over) / (h - over)));
         document.documentElement.style.setProperty('--hero-p', p.toFixed(3));
         ticking = false;
     };
