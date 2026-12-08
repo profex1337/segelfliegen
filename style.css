@@ -756,6 +756,8 @@ body.has-hero .quote-author { font-size: 0.78rem; letter-spacing: 0.16em; color:
     margin-bottom: 40px;
     opacity: 0.9;
 }
+/* Ortsname nicht am Bindestrich umbrechen */
+.hero-ort { white-space: nowrap; }
 .hero .hero-sub {
     font-size: clamp(1.15rem, 1.8vw, 1.45rem);
     font-weight: 600;
