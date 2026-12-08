@@ -190,7 +190,8 @@
 
         var hasWert = false;
         var flugdauer = d.flugdauer;
-        var hasFlugdauer = flugdauer && flugdauer !== 'pauschal';
+        // Kunstflug ist pauschal: keine Flugdauer (die Preisbeschreibung "mit F-Schlepp pauschal" ist keine Dauer)
+        var hasFlugdauer = flugdauer && flugdauer !== 'pauschal' && !/kunstflug/i.test(flightType);
         if (voucherValue && d.showValue) {
             hasWert = true;
             doc.setFont('helvetica', 'bold');
