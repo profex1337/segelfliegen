@@ -37,9 +37,9 @@
     // Gutschein.jpg ist dasselbe Aquarell wie Gutschein_Motorflug.jpg
     FREISTELLER['images/Gutschein.jpg'] = FREISTELLER['images/Gutschein_Motorflug.jpg'];
 
-    // Weißverlauf am rechten Rand des Aquarells (1024 × 1 px, weiß mit Transparenz-Rampe).
+    // Weißverlauf am rechten Rand des Aquarells (1024 × 1 px, weiß mit Transparenz-Rampe als sanfte S-Kurve).
     // Eine einzige Bildschicht statt vieler halbtransparenter Streifen, die sichtbare Längsstreifen erzeugt haben.
-    const VERLAUF = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAAABCAYAAABADtw1AAAAUklEQVR42u2NQRIAIAgC8/+Pthc0kwcMSE+isERmruIEUL/aHbuZWA4ZZZ8Cw/HH1sHoZckiWZ3s0XWt2vFjxsWjnGPhz42X2Zln9iIZt/fjvgGR9AP+Di15QAAAAABJRU5ErkJggg==';
+    const VERLAUF = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAAABCAYAAABADtw1AAAAbElEQVR42tWXwREAIQgDL/0XjQ34OEcSF14CC3k5GlXVFwwBdsnAqoERpHdSv2XdNRdDyl+wf3tO7naGqLE7T9JJzHWyyV0kLXp/qlaCpdxZqs6UtyHJEf4MxNzJpGodLMl/dHoqp+cjetvjWOVBA/7GeXgnAAAAAElFTkSuQmCC';
 
     // Bilddatei zur Flugart (exakter Name, sonst Teilstring, sonst Standardbild)
     function imageFor(flightType) {
@@ -129,8 +129,10 @@
                 const offsetY = (h - drawH) / 2;
                 addImg(doc, bgData, 'JPEG', offsetX, offsetY, drawW, drawH);
 
-                const fadeStart = imgAreaW - 40;
-                const fadeEnd = imgAreaW + 5;
+                // Langer, weicher Auslauf bis kurz vor den Text, aber nie über den Bildrand hinaus
+                // (hochkante Aquarelle enden schon bei ca. 113 bis 116 mm, sonst entstünde dort eine harte Kante)
+                const fadeStart = imgAreaW - 60;
+                const fadeEnd = Math.min(imgAreaW + 37, offsetX + drawW);
                 addImg(doc, a.verlauf, 'PNG', fadeStart, 0, fadeEnd - fadeStart, h, 'gutscheinVerlauf');
                 doc.setFillColor(255, 255, 255);
                 doc.rect(fadeEnd, 0, w - fadeEnd, h, 'F');

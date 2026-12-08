@@ -765,7 +765,8 @@ function initLightbox() {
             }
         });
 
-        const close = () => { lightbox.style.display = "none"; document.body.style.overflow = 'auto'; };
+        // '' statt 'auto': overflow:auto auf body macht ihn zum Scroll-Container und schaltet position:sticky ab
+        const close = () => { lightbox.style.display = "none"; document.body.style.overflow = ''; };
         lightbox.querySelector('.lightbox-close').onclick = close;
         lightbox.onclick = (e) => { if(e.target === lightbox) close(); };
         document.addEventListener('keydown', (e) => { if(e.key === "Escape") close(); });
