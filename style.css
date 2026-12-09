@@ -165,18 +165,14 @@ header {
 .logo:hover .logo-segler { transform: translate(3%, -9%) rotate(-5deg); }
 
 /* Start-Animation (nur beim ersten Aufruf je Besuch, siehe injectLayout):
-   Pinselstrich wird gemalt, Flugbahnen ziehen, Segler gleitet ein */
+   Pinselstrich wird gemalt, Flugbahnen ziehen, Segler steigt sanft ein (Thermik) */
 .logo-intro .logo-pinsel { animation: logoMalen 0.7s cubic-bezier(0.6, 0, 0.3, 1) both; }
 .logo-intro .logo-bahnen { animation: logoMalen 0.8s 0.45s ease-out both; }
-.logo-intro .logo-segler { animation: logoEinflug 1.1s 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.logo-intro .logo-segler { animation: logoThermik 1.4s 0.8s cubic-bezier(0.25, 0.6, 0.3, 1) both; }
 .logo-intro .logo-schrift,
 .logo-intro .logo-text { animation: logoEinblenden 0.5s 1.5s ease both; }
 @keyframes logoMalen { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes logoEinflug {
-    from { opacity: 0; transform: translate(-55%, 38%) rotate(10deg) scale(0.7); }
-    40% { opacity: 1; }
-    to { opacity: 1; transform: none; }
-}
+@keyframes logoThermik { from { opacity: 0; transform: translate(-4%, 8%); } to { opacity: 1; transform: none; } }
 @keyframes logoEinblenden { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
     .logo-intro .logo-pinsel, .logo-intro .logo-bahnen, .logo-intro .logo-segler,
