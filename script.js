@@ -2,8 +2,16 @@ const headerHTML = `
 <a href="#main-content" class="skip-link">Zum Inhalt springen</a>
 <div class="container header-inner">
     <div class="logo">
-        <a href="index.html">
-            <img src="images/logo.png" alt="Segelflugplatz Altdorf" onerror="this.style.display='none'; this.parentElement.innerHTML='<span style=\\'font-weight:800; font-size:1.2rem; color:#0f3460; line-height:1.2; display:block;\\'>Segelflugplatz<br>Altdorf</span>'">
+        <a href="index.html" aria-label="Segelflieger im Post-SV Nürnberg e. V., zur Startseite">
+            <div class="logo-mark">
+                <div class="logo-zeichen">
+                    <img class="logo-pinsel" src="images/logo_pinsel.png" alt="" width="280" height="185">
+                    <img class="logo-bahnen" src="images/logo_bahnen.png" alt="" width="280" height="185">
+                    <img class="logo-segler" src="images/logo_segler.png" alt="" width="280" height="185">
+                </div>
+                <img class="logo-schrift" src="images/logo_schrift.png" alt="" width="264" height="45">
+                <span class="logo-text"><b>Segelflieger</b><span>im Post-SV <i>Nürnberg e.&nbsp;V.</i></span></span>
+            </div>
         </a>
     </div>
 
@@ -201,6 +209,18 @@ function injectLayout() {
     const headerElement = document.getElementById('main-header');
     if (headerElement && !headerElement.innerHTML.trim()) {
         headerElement.innerHTML = headerHTML;
+
+        // Logo-Animation (Pinselstrich, Flugbahnen, Segler) nur beim ersten Aufruf je Besuch
+        try {
+            const mark = headerElement.querySelector('.logo-mark');
+            const ruhig = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (mark && !ruhig && !sessionStorage.getItem('logoIntro')) {
+                mark.classList.add('logo-intro');
+                // danach entfernen, sonst startet die Einblendung neu, wenn der Name beim Scrollen erscheint
+                setTimeout(() => mark.classList.remove('logo-intro'), 2200);
+                sessionStorage.setItem('logoIntro', '1');
+            }
+        } catch (e) { /* sessionStorage gesperrt: ohne Animation */ }
         
         const currentPage = window.location.pathname.split("/").pop() || 'index.html';
         headerElement.querySelectorAll('.nav-menu a').forEach(link => {

@@ -148,51 +148,40 @@ header {
     transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease;
 }
 
-.logo img {
-    height: 110px;
-    width: auto; 
-    display: block;
-    transition: transform 0.5s ease;
-    filter: drop-shadow(0 5px 10px rgba(0,0,0,0.1));
+/* Logo in Ebenen (Pinselstrich, Flugbahnen, Segler, Schriftzug), damit der
+   Segler beim Start einfliegen und beim Darüberfahren steigen kann */
+.logo a { display: block; text-decoration: none; }
+.logo-mark { display: flex; flex-direction: column; align-items: center; }
+.logo-zeichen { position: relative; width: 132px; aspect-ratio: 280 / 185; transition: width 0.4s ease; }
+.logo-zeichen img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.logo-schrift { display: block; width: 120px; height: auto; margin-top: 6px; }
+.logo-text { display: none; line-height: 1.15; white-space: nowrap; color: var(--primary); }
+.logo-text b { display: block; font-weight: 800; font-size: 1rem; letter-spacing: 0.01em; }
+.logo-text > span { display: block; font-size: 0.68rem; font-weight: 600; opacity: 0.75; }
+.logo-text i { font-style: normal; }
+
+/* Darüberfahren: der Segler steigt in der Thermik */
+.logo-segler { transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); transform-origin: 70% 60%; }
+.logo:hover .logo-segler { transform: translate(3%, -9%) rotate(-5deg); }
+
+/* Start-Animation (nur beim ersten Aufruf je Besuch, siehe injectLayout):
+   Pinselstrich wird gemalt, Flugbahnen ziehen, Segler gleitet ein */
+.logo-intro .logo-pinsel { animation: logoMalen 0.7s cubic-bezier(0.6, 0, 0.3, 1) both; }
+.logo-intro .logo-bahnen { animation: logoMalen 0.8s 0.45s ease-out both; }
+.logo-intro .logo-segler { animation: logoEinflug 1.1s 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.logo-intro .logo-schrift,
+.logo-intro .logo-text { animation: logoEinblenden 0.5s 1.5s ease both; }
+@keyframes logoMalen { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes logoEinflug {
+    from { opacity: 0; transform: translate(-55%, 38%) rotate(10deg) scale(0.7); }
+    40% { opacity: 1; }
+    to { opacity: 1; transform: none; }
 }
-
-
-.logo:hover {
-    
-    padding-bottom: 30px; 
-    transform: translateY(5px) scale(1.02);
-    box-shadow: 0 20px 40px rgba(15, 52, 96, 0.25); 
-}
-
-.logo:hover img {
-    transform: scale(1.05); 
-}
-
-
-.logo::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -150%; 
-    width: 100%;
-    height: 100%;
-    
-    
-    background: linear-gradient(
-        to right, 
-        rgba(255,255,255,0) 0%, 
-        rgba(255,255,255,0.8) 50%, 
-        rgba(255,255,255,0) 100%
-    );
-    
-    transform: skewX(-25deg); 
-    pointer-events: none;
-    transition: none; 
-}
-
-.logo:hover::after {
-    left: 150%; 
-    transition: left 0.7s ease-in-out; 
+@keyframes logoEinblenden { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .logo-intro .logo-pinsel, .logo-intro .logo-bahnen, .logo-intro .logo-segler,
+    .logo-intro .logo-schrift, .logo-intro .logo-text { animation: none; }
+    .logo-segler { transition: none; }
 }
 
 
@@ -508,19 +497,21 @@ body.hero-scroll .page-hero-content {
     body.hero-scroll .logo {
         transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.4s ease, padding 0.4s ease, border-radius 0.4s ease;
     }
-    body.hero-scroll .logo img {
-        transition: transform 0.5s ease, height 0.4s ease;
-    }
     body.hero-scroll.scrolled .logo {
-        padding: 10px 16px;
+        padding: 9px 14px 9px 12px;
         border-radius: 0 0 18px 18px;
     }
     body.hero-scroll.scrolled .logo:hover {
         padding-bottom: 14px;
     }
-    body.hero-scroll.scrolled .logo img {
-        height: 60px;
-    }
+    /* kompakt: Bildzeichen, daneben der Vereinsname als echte Schrift */
+    body.hero-scroll.scrolled .logo-mark { flex-direction: row; }
+    body.hero-scroll.scrolled .logo-zeichen { width: 54px; }
+    body.hero-scroll.scrolled .logo-schrift { display: none; }
+    body.hero-scroll.scrolled .logo-text { display: block; margin-left: 8px; }
+    body.hero-scroll.scrolled .logo-text b { font-size: 0.88rem; }
+    body.hero-scroll.scrolled .logo-text > span { font-size: 0.6rem; line-height: 1.25; }
+    body.hero-scroll.scrolled .logo-text i { display: block; }
 }
 
 /* Inhaltsblöcke der Seiten mit Video-Hero: ruhige Abschnitte über die volle
@@ -2332,14 +2323,17 @@ body.admin-mode .delete-btn { display: inline-block; }
 
         background-color: transparent;
         box-shadow: none;
-        padding: 5px 10px;
+        padding: 4px 6px;
         border-radius: 0;
     }
-    .logo img { height: 50px;  }
+    .logo-mark { flex-direction: row; }
+    .logo-zeichen { width: 58px; }
+    .logo-schrift { display: none; }
+    .logo-text { display: block; margin-left: 10px; }
+    .logo:hover .logo-segler { transform: none; }
     
     
     .logo:hover { transform: none; box-shadow: none; padding-bottom: 5px; }
-    .logo::after { display: none; }
     
     .hamburger { display: block;  }
     
@@ -2485,10 +2479,16 @@ body.admin-mode .delete-btn { display: inline-block; }
         background-color: transparent;
         box-shadow: none;
     }
-    body.has-hero .logo img {
-        filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+    body.has-hero .logo-zeichen {
+        filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.3));
         transition: filter 0.3s ease;
     }
+    body.has-hero .logo-text {
+        color: var(--white);
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+        transition: color 0.3s ease, text-shadow 0.3s ease;
+    }
+    body.has-hero .logo-text > span { opacity: 1; }
     body.has-hero .hamburger span {
         background: var(--white);
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
@@ -2503,10 +2503,17 @@ body.admin-mode .delete-btn { display: inline-block; }
         backdrop-filter: blur(8px);
         -webkit-backdrop-filter: blur(8px);
     }
-    body.has-hero.scrolled .logo img,
-    body.has-hero.menu-open .logo img {
+    body.has-hero.scrolled .logo-zeichen,
+    body.has-hero.menu-open .logo-zeichen {
         filter: none;
     }
+    body.has-hero.scrolled .logo-text,
+    body.has-hero.menu-open .logo-text {
+        color: var(--primary);
+        text-shadow: none;
+    }
+    body.has-hero.scrolled .logo-text > span,
+    body.has-hero.menu-open .logo-text > span { opacity: 0.75; }
     body.has-hero.scrolled .hamburger span,
     body.has-hero.menu-open .hamburger span {
         background: var(--primary);

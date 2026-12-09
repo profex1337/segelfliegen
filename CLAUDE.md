@@ -295,6 +295,7 @@ There is no test suite and no linter/formatter configuration. Validate changes b
 - **`.aircraft-card-grid`** — card layout for aircraft fleet (3 col / 2 col / 1 col).
 - **Seiten mit Video-Hero (`body.has-hero`)**: `main > .content-block` sind keine schwebenden Karten mehr, sondern Abschnitte über die volle Breite (jeder zweite mit weißem Band per `::before`, `:nth-child(odd of .content-block)`). Inline-`margin` an Blöcken wird dort per `!important` neutralisiert.
 - **`.highlight-box`** — Hinweis ohne Kasten: erstes `strong`/`h4` wird zur Kennzeile (Versalien, gesperrt, Punkt); `.highlight-warn` färbt sie rot. Keine beigen Kästen mehr verwenden.
+- **Header-Logo in Ebenen** (`.logo-mark` im `headerHTML`): `images/logo_pinsel.png`, `logo_bahnen.png`, `logo_segler.png` (je 280×185, übereinander in `.logo-zeichen`) plus `logo_schrift.png`, ausgeschnitten aus `images/logo.png` (das bleibt für Favicon, OG/JSON-LD und Gutschein-PDF). Beim ersten Aufruf je Besuch (`sessionStorage.logoIntro`, nicht bei `prefers-reduced-motion`) wird der Pinselstrich gemalt, die Bahnen ziehen, der Segler fliegt ein (`.logo-intro`, nach 2,2 s wieder entfernt). Hover: Segler steigt. Desktop nach dem Scrollen und mobil: nur Bildzeichen, daneben „Segelflieger / im Post-SV Nürnberg e. V.“ als echte Schrift (`.logo-text`); mobil über dem Video weiß. Wird das Logo ersetzt, die Ebenen neu ausschneiden.
 - **`.hero-foot`** (Startseite) — Saison-Hinweis, Bewertung und Wetter als Leiste am unteren Hero-Rand (mobil darunter im Fluss).
 - **`.consent-poster`** — YouTube-Platzhalter mit eigenem Vorschaubild (`--poster: url(...)` inline); das Video lädt weiterhin erst nach Zustimmung.
 - **Footer** (`footerHTML` in `script.js`): vier Spalten (Verein · Kontakt · Schnellzugriff · Für Piloten), darunter Widerrufsbutton (bleibt hervorgehoben, § 356a BGB), Rechtslinks, Copyright.
@@ -316,7 +317,7 @@ There is no test suite and no linter/formatter configuration. Validate changes b
 |---|---|
 | `CLOUD_FUNCTION_URL` | URL constant for `sendPublicEmail` Cloud Function (used by `callCloudFunction()`) |
 | `callCloudFunction(data)` | Sends form data to `sendPublicEmail` Cloud Function via `fetch()` POST |
-| `injectLayout()` | Injects `headerHTML`, `footerHTML`, `reviewsHTML`, `loginModalHTML` into the page |
+| `injectLayout()` | Injects `headerHTML`, `footerHTML`, `reviewsHTML`, `loginModalHTML` into the page; starts the one-time logo animation (`.logo-intro`) |
 | `initFavicon()` | Dynamically sets `images/logo.png` as the page favicon |
 | `initLightbox()` | Creates a lightbox overlay; triggered by clicking any `.zoomable` image |
 | `initBackToTop()` | Shows/hides `#btn-back-to-top` on scroll; scrolls smoothly to top on click |
