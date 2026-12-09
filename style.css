@@ -653,13 +653,15 @@ body.has-hero .quote-author { font-size: 0.78rem; letter-spacing: 0.16em; color:
     margin: 0 auto;
     padding: 0 24px;
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: 1fr 1fr;
     align-items: end;
     gap: 24px;
     text-align: left;
 }
-.hero-foot .hero-status { margin: 0; max-width: 420px; }
-.hero-foot .review-trigger { margin: 0; }
+/* Saison-Hinweis direkt unter den Buttons (gehört zum Gutschein-Button) */
+.hero-content .hero-status { margin: 30px auto 0; max-width: 580px; text-align: center; }
+.hero-content .hero-status strong { justify-content: center; }
+.hero-foot .review-trigger { margin: 0; justify-self: start; }
 .hero-foot .weather-widget { justify-self: end; margin: 0; }
 .hero .hero-actions { margin-bottom: 0; }
 @media (max-width: 768px) {
@@ -692,6 +694,7 @@ body.has-hero .quote-author { font-size: 0.78rem; letter-spacing: 0.16em; color:
     .hero-foot .review-trigger { padding: 7px 16px; }
     .hero-foot .weather-widget { flex-wrap: nowrap; gap: 12px; padding: 7px 16px; min-height: 0; max-width: 100%; }
     .hero-status p { font-size: 0.9rem; line-height: 1.5; }
+    .hero-content .hero-status { margin-top: 22px; }
 }
 @media (max-width: 400px) {
     .hero-foot .weather-widget { font-size: 0.74rem; gap: 4px 10px; padding: 7px 12px; flex-wrap: wrap; }
@@ -706,6 +709,7 @@ body.has-hero .quote-author { font-size: 0.78rem; letter-spacing: 0.16em; color:
     .hero .hero-actions .btn { padding-top: 11px; padding-bottom: 11px; }
     .hero-foot { margin-top: 16px; gap: 8px; }
     .hero-status p { font-size: 0.84rem; }
+    .hero-content .hero-status { margin-top: 16px; }
 }
 
 /* Scroll-Reveal (initScrollReveal) */
