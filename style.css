@@ -652,24 +652,23 @@ body.has-hero .quote-author { font-size: 0.78rem; letter-spacing: 0.16em; color:
     max-width: 1200px;
     margin: 0 auto;
     padding: 0 24px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: end;
-    gap: 24px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
     text-align: left;
 }
 /* Saison-Hinweis direkt unter den Buttons (gehört zum Gutschein-Button) */
 .hero-content .hero-status { margin: 30px auto 0; max-width: 580px; text-align: center; }
 .hero-content .hero-status strong { justify-content: center; }
-.hero-foot .review-trigger { margin: 0; justify-self: start; }
-.hero-foot .weather-widget { justify-self: end; margin: 0; }
+.hero-foot .review-trigger { margin: 0; }
+.hero-foot .weather-widget { margin: 0; }
 .hero .hero-actions { margin-bottom: 0; }
 @media (max-width: 768px) {
     .hero-foot {
         position: relative;
         bottom: auto;
-        grid-template-columns: 1fr;
-        justify-items: center;
+        flex-direction: column;
         text-align: center;
         margin-top: 36px;
         padding: 0;
