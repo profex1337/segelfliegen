@@ -224,10 +224,34 @@
 
     // --- Bezahlt markieren + Benachrichtigung ---
 
+    // Sammelbestellung: alle offenen Bestellungen derselben Gruppe (sonst nur diese eine)
+    function gruppeVon(order) {
+        if (!order.gruppeId) return [order];
+        return orders.filter(function(o) { return o.gruppeId === order.gruppeId; })
+            .sort(function(a, b) { return (a.gruppeNr || 0) - (b.gruppeNr || 0); });
+    }
+
+    // Für Mails: die Gruppe als eine Bestellung mit Gesamtsumme zusammenfassen
+    function zusammenfassen(order, gruppe) {
+        if (gruppe.length < 2) return order;
+        return Object.assign({}, order, {
+            flugart: gruppe.length + ' Gutscheine (Sammelbestellung)',
+            empfaenger: gruppe.map(function(o) { return o.empfaenger || ''; }).join(', '),
+            wert: order.gruppeSumme || order.wert,
+            zusatzzeit: '0',
+            flugdauer: 'pauschal',
+            grusstext: ''
+        });
+    }
+
     function markAsPaid(docId) {
         var order = orders.find(function(o) { return o.id === docId; });
         if (!order) return;
-        if (!confirm('Bestellung von ' + (order.name || '') + ' als bezahlt markieren?')) return;
+        var gruppe = gruppeVon(order);
+        var frage = gruppe.length > 1
+            ? 'Sammelbestellung von ' + (order.name || '') + ': ' + gruppe.length + ' Gutscheine, zusammen ' + (order.gruppeSumme || '') + ' \u20AC.\n\nAlle als bezahlt markieren?'
+            : 'Bestellung von ' + (order.name || '') + ' als bezahlt markieren?';
+        if (!confirm(frage)) return;
 
         // Abholung: serverseitig verbuchen — bezahlt + (falls Gutschein schon erstellt) abschließen
         // und Gutschein freischalten; die Info-Mail an den Verein verschickt die Function selbst.
@@ -254,22 +278,25 @@
             return;
         }
 
-        db.collection('voucherOrders').doc(docId).update({ paid: true })
+        var batch = db.batch();
+        gruppe.forEach(function(o) { batch.update(db.collection('voucherOrders').doc(o.id), { paid: true }); });
+        var mailOrder = zusammenfassen(order, gruppe);
+        batch.commit()
             .then(function() {
                 // Bezahlt-Benachrichtigung an Verein über Cloud Function
                 return functions.httpsCallable('sendAdminEmail')({
                     action: 'paidNotification',
                     order: {
-                        name: order.name || '',
-                        email: order.email || '',
-                        telefon: order.telefon || '',
-                        flugart: order.flugart || '',
-                        wert: order.wert || '',
-                        empfaenger: order.empfaenger || '',
-                        zustellung: order.zustellung || '',
-                        zusatzzeit: order.zusatzzeit || '0',
-                        grusstext: order.grusstext || '',
-                        flugdauer: order.flugdauer || ''
+                        name: mailOrder.name || '',
+                        email: mailOrder.email || '',
+                        telefon: mailOrder.telefon || '',
+                        flugart: mailOrder.flugart || '',
+                        wert: mailOrder.wert || '',
+                        empfaenger: mailOrder.empfaenger || '',
+                        zustellung: mailOrder.zustellung || '',
+                        zusatzzeit: mailOrder.zusatzzeit || '0',
+                        grusstext: mailOrder.grusstext || '',
+                        flugdauer: mailOrder.flugdauer || ''
                     }
                 });
             })
@@ -288,6 +315,7 @@
         var order = orders.find(function(o) { return o.id === docId; });
         if (!order) return;
         if (!confirm('Zahlungserinnerung an ' + (order.email || '') + ' senden?')) return;
+        order = zusammenfassen(order, gruppeVon(order));
 
         functions.httpsCallable('sendAdminEmail')({
             action: 'paymentReminder',
@@ -397,6 +425,9 @@
         var grussCut = (o.grusstext || '').substring(0, 80) + ((o.grusstext || '').length > 80 ? '...' : '');
         var grussEsc = escapeHtml(grussCut);
         var idEsc = encodeURIComponent(o.id || '');
+        var gruppeHtml = o.gruppeId && o.gruppeAnzahl > 1
+            ? ' &middot; <strong>Sammelbestellung ' + (o.gruppeNr || '?') + ' von ' + o.gruppeAnzahl + (o.gruppeSumme ? ', gesamt ' + escapeHtml(o.gruppeSumme) + ' \u20AC' : '') + '</strong>'
+            : '';
 
         var buttons = '';
         if (!isPaid) {
@@ -409,6 +440,7 @@
             + '<span class="order-name">\u2709 ' + nameEsc + '</span>' + paidBadge + zustellBadge
             + '<div class="order-detail">'
             + flugartEsc + (wertEsc ? ' &middot; <strong>' + wertEsc + ' \u20AC</strong>' : '') + ' &middot; F\u00FCr: ' + empfaengerEsc
+            + gruppeHtml
             + '</div>'
             + '<div class="order-meta">'
             + emailEsc + (telefonEsc ? ' &middot; ' + telefonEsc : '') + ' &middot; ' + orderDate

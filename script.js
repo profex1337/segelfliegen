@@ -604,9 +604,11 @@ function initForms() {
             if (formType === 'kontakt') {
                 cfData.betreff = fd.get('betreff') || 'Allgemein';
             } else if (formType === 'gutschein') {
+                // Sammelbestellung: Liste aller Gutscheine (mitfliegen.html), sonst ein einzelner wie bisher
+                var gutscheinListe = typeof window.gutscheinSammlung === 'function' ? window.gutscheinSammlung() : null;
                 var flugartSelect = document.getElementById('gutschein-flugart');
                 var selectedOpt = flugartSelect ? flugartSelect.options[flugartSelect.selectedIndex] : null;
-                if (!selectedOpt || !selectedOpt.value || !selectedOpt.getAttribute('data-base')) {
+                if (!(gutscheinListe && gutscheinListe.length) && (!selectedOpt || !selectedOpt.value || !selectedOpt.getAttribute('data-base'))) {
                     btn.textContent = originalText;
                     btn.disabled = false;
                     showFormError(form, 'Bitte warte kurz, die Preise werden noch geladen.');
@@ -623,6 +625,17 @@ function initForms() {
                 cfData.zustellung = fd.get('zustellung') || '';
                 cfData.grusstext = fd.get('grusstext') || '';
                 cfData.flugdauer = zusatz > 0 ? desc + ' + ' + zusatz + ' Min. zusätzlich' : desc;
+                if (gutscheinListe && gutscheinListe.length) {
+                    // Einzelfelder = erster Gutschein (bei nur einem: genau dieser; sonst Rückfall, falls der Server die Liste nicht kennt)
+                    var g0 = gutscheinListe[0];
+                    cfData.flugart = g0.flugart; cfData.zusatzzeit = g0.zusatzzeit; cfData.wert = g0.wert;
+                    cfData.wertAnzeigen = g0.wertAnzeigen; cfData.empfaenger = g0.empfaenger;
+                    cfData.grusstext = g0.grusstext; cfData.flugdauer = g0.flugdauer; cfData.anlass = g0.anlass || '';
+                    if (gutscheinListe.length > 1) cfData.gutscheine = gutscheinListe;
+                    else gutscheinListe = null;
+                } else {
+                    gutscheinListe = null;
+                }
             } else if (formType === 'widerruf') {
                 cfData.bestelldetails = fd.get('bestelldetails') || '';
                 cfData.grund = fd.get('grund') || '';
@@ -633,19 +646,47 @@ function initForms() {
                 await callCloudFunction(cfData);
 
                 // Bei Gutschein: Firestore-Speicherung
-                if (formType === 'gutschein') {
+                if (formType === 'gutschein' && gutscheinListe) {
+                    // Jeder Gutschein wird eine eigene Bestellung, verbunden über gruppeId
+                    var gSumme = gutscheinListe.reduce(function (s, g) { return s + (parseFloat(String(g.wert).replace(',', '.')) || 0); }, 0);
+                    var gSummeText = gSumme.toFixed(2).replace('.', ',');
+                    var gruppeId = 'G' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+                    if (typeof window.saveVoucherOrder === 'function') {
+                        for (var gi = 0; gi < gutscheinListe.length; gi++) {
+                            var g = gutscheinListe[gi];
+                            await window.saveVoucherOrder({
+                                name: fd.get('name') || '',
+                                email: fd.get('email') || '',
+                                telefon: fd.get('telefon') || '',
+                                flugart: g.flugart,
+                                zusatzzeit: g.zusatzzeit,
+                                wert: g.wert,
+                                empfaenger: g.empfaenger,
+                                grusstext: g.grusstext,
+                                zustellung: fd.get('zustellung') || '',
+                                wertAnzeigen: g.wertAnzeigen,
+                                flugdauer: g.flugdauer,
+                                gruppeId: gruppeId,
+                                gruppeNr: gi + 1,
+                                gruppeAnzahl: gutscheinListe.length,
+                                gruppeSumme: gSummeText
+                            });
+                        }
+                    }
+                    cfData.wert = gSummeText;
+                } else if (formType === 'gutschein') {
                     if (typeof window.saveVoucherOrder === 'function') {
                         await window.saveVoucherOrder({
                             name: fd.get('name') || '',
                             email: fd.get('email') || '',
                             telefon: fd.get('telefon') || '',
-                            flugart: fd.get('flugart') || '',
-                            zusatzzeit: fd.get('zusatzzeit') || '0',
-                            wert: fd.get('wert') || '',
-                            empfaenger: fd.get('empfaenger') || '',
-                            grusstext: fd.get('grusstext') || '',
+                            flugart: cfData.flugart || '',
+                            zusatzzeit: cfData.zusatzzeit || '0',
+                            wert: cfData.wert || '',
+                            empfaenger: cfData.empfaenger || '',
+                            grusstext: cfData.grusstext || '',
                             zustellung: fd.get('zustellung') || '',
-                            wertAnzeigen: fd.get('wert_anzeigen') ? true : false,
+                            wertAnzeigen: !!cfData.wertAnzeigen,
                             flugdauer: cfData.flugdauer || ''
                         });
                     }
@@ -653,7 +694,7 @@ function initForms() {
 
                 // Erfolgsmeldung anzeigen
                 if (formType === 'gutschein') {
-                    var gWert = fd.get('wert') || '';
+                    var gWert = cfData.wert || '';
                     var gName = fd.get('name') || '';
                     var gWertEsc = escapeHtml(gWert);
                     var gNameEsc = escapeHtml(gName);

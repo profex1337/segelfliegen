@@ -183,6 +183,13 @@ rateLimits/     — top-level, one doc per IP; written server-side by `sendPubli
   paid:          boolean,        // Whether order has been paid
   timestamp:     number,         // Unix ms — order creation timestamp
   completedAt:   number | null,  // Unix ms — when order was completed
+  // Sammelbestellung (several vouchers in one order on mitfliegen.html, "+ Weiteren Gutschein hinzufügen"):
+  // each voucher is its own order doc; they share gruppeId. One customer mail with total, one payment.
+  // "Bezahlt" and "Reminder" (intern + /bestellungen/) act on the whole group; markPickupPaid settles all siblings.
+  gruppeId?:     string,         // shared id of all orders of one Sammelbestellung
+  gruppeNr?:     number,         // 1..gruppeAnzahl
+  gruppeAnzahl?: number,         // number of vouchers in the group (max 10)
+  gruppeSumme?:  string,         // total of the group in EUR ("208,00")
   // Pickup orders only (written server-side):
   paidAt?:              number,  // Unix ms — when marked paid via markPickupPaid / confirmPickup
   paidVia?:             string,  // "admin" | "bestellungen" | "uebergabe-link"

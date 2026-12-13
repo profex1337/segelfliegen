@@ -128,14 +128,22 @@ async function initFirebase() {
 
         // Globale Funktion zum Speichern von Gutschein-Bestellungen (auch für anonyme User)
         window.saveVoucherOrder = async (orderData) => {
-            const doSave = () => addDoc(collection(db, 'voucherOrders'), {
-                ...orderData,
+            const doSave = (daten) => addDoc(collection(db, 'voucherOrders'), {
+                ...(daten || orderData),
                 status: 'neu',
                 timestamp: Date.now()
             });
             try {
                 await doSave();
             } catch (e) {
+                // Sammelbestellung: lehnen die Regeln die Gruppenfelder ab, die Bestellung trotzdem ohne sie speichern
+                if (orderData.gruppeId) {
+                    const { gruppeId, gruppeNr, gruppeAnzahl, gruppeSumme, ...ohneGruppe } = orderData;
+                    try {
+                        await doSave(ohneGruppe);
+                        return;
+                    } catch (eOhne) { /* unten wie gehabt erneut versuchen */ }
+                }
                 // Häufigste Ursache: anonyme Anmeldung noch nicht abgeschlossen → einmal erneut versuchen,
                 // damit keine Bestellung verloren geht
                 console.error('Gutschein-Bestellung speichern fehlgeschlagen, erneuter Versuch:', e);
@@ -1821,10 +1829,22 @@ async function startVoucherLogic() {
 
     // Bestellung als bezahlt markieren
     // Abholung: "Bezahlt" läuft serverseitig (markPickupPaid) — schließt ab und schaltet den Gutschein frei
+    // Sammelbestellung: alle Bestellungen derselben Gruppe (sonst nur diese eine)
+    function ordersOfGroup(order) {
+        if (!order || !order.gruppeId) return order ? [order] : [];
+        return cachedOrders.filter(function(o) { return o.gruppeId === order.gruppeId; })
+            .sort(function(a, b) { return (a.gruppeNr || 0) - (b.gruppeNr || 0); });
+    }
+    window.voucherOrderGroup = ordersOfGroup;
+
     window.toggleOrderPaid = async (docId, currentStatus, zustellung) => {
         if (!auth.currentUser || auth.currentUser.isAnonymous) return;
+        var gruppe = ordersOfGroup(cachedOrders.find(function(o) { return o.id === docId; }));
+        var gruppenText = gruppe.length > 1
+            ? '\n\nSammelbestellung: ' + gruppe.length + ' Gutscheine, zusammen ' + (gruppe[0].gruppeSumme || '') + ' \u20AC. Gilt f\u00FCr alle.'
+            : '';
         if (!currentStatus && (zustellung || '').indexOf('Abholung') !== -1) {
-            if (!confirm('Abholung als bezahlt markieren?\n\nIst schon ein Gutschein zu dieser Bestellung erstellt, wird die Bestellung damit auch abgeschlossen und der Gutschein freigeschaltet.')) return;
+            if (!confirm('Abholung als bezahlt markieren?' + gruppenText + '\n\nIst schon ein Gutschein zu dieser Bestellung erstellt, wird die Bestellung damit auch abgeschlossen und der Gutschein freigeschaltet.')) return;
             try {
                 const { getFunctions, httpsCallable } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
                 const { getApp } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
@@ -1839,8 +1859,10 @@ async function startVoucherLogic() {
             }
             return;
         }
+        if (gruppe.length > 1 && !confirm((currentStatus ? 'Wieder als unbezahlt markieren?' : 'Als bezahlt markieren?') + gruppenText)) return;
         try {
-            await updateDoc(doc(db, 'voucherOrders', docId), { paid: !currentStatus });
+            var ids = gruppe.length > 1 ? gruppe.map(function(o) { return o.id; }) : [docId];
+            await Promise.all(ids.map(function(id) { return updateDoc(doc(db, 'voucherOrders', id), { paid: !currentStatus }); }));
         } catch (e) {
             console.error('Bezahlt-Status fehlgeschlagen:', e);
         }
@@ -1881,6 +1903,17 @@ async function startVoucherLogic() {
     // Zahlungserinnerung an Kunden senden (via Cloud Function)
     window.sendPaymentReminder = async (order) => {
         if (!auth.currentUser || auth.currentUser.isAnonymous) return;
+        // Sammelbestellung: eine Erinnerung über die ganze Gruppe und die Gesamtsumme
+        var gruppe = ordersOfGroup(order);
+        if (gruppe.length > 1) {
+            order = Object.assign({}, order, {
+                flugart: gruppe.length + ' Gutscheine (Sammelbestellung)',
+                empfaenger: gruppe.map(function(o) { return o.empfaenger || ''; }).join(', '),
+                wert: order.gruppeSumme || order.wert,
+                zusatzzeit: '0',
+                flugdauer: 'pauschal'
+            });
+        }
         if (!confirm('Zahlungserinnerung an ' + order.email + ' senden?')) return;
 
         try {
@@ -1940,11 +1973,16 @@ function renderOrderRow(order, isClosed) {
         : '<span style="font-size:0.75rem; padding:3px 8px; border-radius:12px; font-weight:700; background:var(--warn-red); color:#fff; margin-left:8px;">⚠ Unbezahlt</span>';
 
     var canLoad = !isClosed && (isPaid || istAbholung);
+    var gruppeBadge = order.gruppeId && order.gruppeAnzahl > 1
+        ? ' &middot; <span style="font-weight:600; color:var(--primary);">Sammelbestellung ' + (order.gruppeNr || '?') + ' von ' + order.gruppeAnzahl
+            + (order.gruppeSumme ? ', gesamt ' + escapeHTML(order.gruppeSumme) + ' \u20AC' : '') + '</span>'
+        : '';
     var infoHtml = '<div class="order-info" style="flex:1; min-width:200px;' + (canLoad ? ' cursor:pointer;' : '') + '">'
         + '<strong style="font-size:1rem;">\u2709 ' + besteller + '</strong>' + paidBadge
         + '<div style="font-size:0.82rem; color:var(--text-light); margin-top:3px;">'
         + flugart + (wert ? ' &middot; ' + wert + ' \u20AC' : '') + ' &middot; F\u00FCr: ' + empfaenger
         + (zustellungRaw ? ' &middot; <span style="font-weight:600; color:' + (istAbholung ? '#6a1b9a' : '#1565c0') + ';">' + zustellungBadgeLabel + '</span>' : '')
+        + gruppeBadge
         + (order.handoverSentAt && !isClosed ? ' &middot; <span style="font-weight:600; color:#6a1b9a;">\uD83D\uDCE8 bei J\u00F6rg seit ' + new Date(order.handoverSentAt).toLocaleDateString('de-DE') + '</span>' : '')
         + '</div>'
         + '<div style="font-size:0.78rem; color:#888; margin-top:2px;">'

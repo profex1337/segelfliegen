@@ -205,6 +205,19 @@ function buildNotificationHtml(subject, name, email, telefon, message, detailsHt
 // Kunden-E-Mail (Auto-Reply / Reminder) (ersetzt EmailJS Template 2)
 function buildCustomerReplyHtml(title, subtitle, intro, flugart, empfaenger, wert, flugdauer, zustellung, paymentInfoHtml, extraHtml) {
   let detailRows = "";
+  // Sammelbestellung: flugart ist dann die Liste der Gutscheine, wert die Gesamtsumme
+  if (Array.isArray(flugart)) {
+    flugart.forEach((g, i) => {
+      detailRows += '<tr><td style="padding:8px 12px; color:#666; width:130px; vertical-align:top;">Gutschein ' + (i + 1) + ':</td><td style="padding:8px 12px;"><strong>' + escapeHtml(g.flugart) + "</strong><br>für " + escapeHtml(g.empfaenger) + (g.wert ? " · " + escapeHtml(g.wert) + " €" : "") + "</td></tr>";
+    });
+    flugart = "";
+    empfaenger = "";
+    flugdauer = "";
+    if (wert) {
+      detailRows += '<tr><td style="padding:8px 12px; color:#666;">Gesamt:</td><td style="padding:8px 12px; font-weight:bold; color:#0ea5e9;">' + escapeHtml(wert) + " €</td></tr>";
+      wert = "";
+    }
+  }
   if (flugart) {
     detailRows += '<tr><td style="padding:8px 12px; color:#666; width:130px;">Flugart:</td><td style="padding:8px 12px; font-weight:bold;">' + escapeHtml(flugart) + "</td></tr>";
   }
@@ -394,6 +407,31 @@ exports.sendPublicEmail = onRequest(
       const ccList = ["dan@segelfliegen-altdorf.de"];
       let rowIndex = 0;
 
+      // Sammelbestellung (2 bis 10 Gutscheine in einer Bestellung); sonst null = Einzelbestellung wie bisher
+      let gutscheine = null;
+      let gutscheinSumme = "";
+      if (formType === "gutschein" && Array.isArray(data.gutscheine) && data.gutscheine.length > 1) {
+        if (data.gutscheine.length > 10) {
+          res.status(400).json({error: "Maximal 10 Gutscheine pro Bestellung."});
+          return;
+        }
+        gutscheine = data.gutscheine.map((g) => ({
+          flugart: limitLength(sanitizeHeader((g && g.flugart) || ""), 100),
+          zusatzzeit: limitLength(sanitizeHeader((g && g.zusatzzeit) || "0"), 10),
+          wert: limitLength(sanitizeHeader((g && g.wert) || ""), 20),
+          wertAnzeigen: !!(g && g.wertAnzeigen),
+          empfaenger: limitLength(sanitizeHeader((g && g.empfaenger) || ""), 200),
+          grusstext: limitLength((g && g.grusstext) || "", 2000),
+          flugdauer: limitLength(sanitizeHeader((g && g.flugdauer) || ""), 200),
+        }));
+        if (gutscheine.some((g) => !g.flugart || !g.empfaenger)) {
+          res.status(400).json({error: "Bitte bei jedem Gutschein Flugart und Beschenkten angeben."});
+          return;
+        }
+        const summe = gutscheine.reduce((s, g) => s + (parseEuroValue(g.wert) || 0), 0);
+        gutscheinSumme = summe.toFixed(2).replace(".", ",");
+      }
+
       try {
         if (formType === "kontakt") {
           const betreff = data.betreff || "Allgemein";
@@ -401,6 +439,23 @@ exports.sendPublicEmail = onRequest(
           detailsHtml = buildDetailRow("Betreff", betreff, rowIndex++);
           if (betreff === "Ausbildung") {
             ccList.push("Jeremy.Wolfsteiner@gmail.com");
+          }
+        } else if (formType === "gutschein" && gutscheine) {
+          // Sammelbestellung: mehrere Gutscheine, eine Zahlung
+          subject = "Neue Gutschein-Bestellung (" + gutscheine.length + " Gutscheine)";
+          gutscheine.forEach((g, i) => {
+            detailsHtml += buildDetailRow("Gutschein " + (i + 1),
+                g.flugart + (g.zusatzzeit && g.zusatzzeit !== "0" ? " + " + g.zusatzzeit + " Min." : "")
+                + " · " + g.wert + " € · für " + g.empfaenger + (g.wertAnzeigen ? "" : " · Wert ausgeblendet"),
+                rowIndex++);
+          });
+          detailsHtml += buildDetailRow("Gesamt", gutscheinSumme + " €", rowIndex++, "font-weight: bold; color: #0ea5e9;");
+          if (data.zustellung) detailsHtml += buildDetailRow("Zustellung", data.zustellung, rowIndex++, "font-weight: bold; color: #6a1b9a;");
+          if ((data.zustellung || "").indexOf("Flugplatz") === -1) {
+            if ((data.zustellung || "").indexOf("Abholung") !== -1) {
+              ccList.push("joergsperber@arcor.de");
+            }
+            ccList.push("r.dachauer-kassier@web.de");
           }
         } else if (formType === "gutschein") {
           subject = "Neue Gutschein-Bestellung";
@@ -427,7 +482,9 @@ exports.sendPublicEmail = onRequest(
           return;
         }
 
-        const notificationMsg = formType === "gutschein" ? (data.grusstext || "(kein Grußtext)") : (message || "");
+        const notificationMsg = gutscheine
+          ? gutscheine.map((g, i) => "Gutschein " + (i + 1) + " für " + g.empfaenger + ":\n" + (g.grusstext || "(kein Grußtext)")).join("\n\n")
+          : (formType === "gutschein" ? (data.grusstext || "(kein Grußtext)") : (message || ""));
         // Bei Gutschein-Bestellungen: Direkt-Link auf die Bestellungen-Seite (Kassier)
         const actionHtml = formType === "gutschein" ? ORDER_ADMIN_LINK_HTML : "";
         const html = buildNotificationHtml(subject, name, email, telefon, notificationMsg, detailsHtml, actionHtml);
@@ -443,7 +500,23 @@ exports.sendPublicEmail = onRequest(
         });
 
         // Bei Gutschein: Auto-Reply an Kunden
-        if (formType === "gutschein") {
+        if (formType === "gutschein" && gutscheine) {
+          const qrUrl = buildEpcQrUrl(name, gutscheinSumme);
+          const paymentHtml = buildPaymentInfoHtml(name, gutscheinSumme, data.zustellung || "", qrUrl);
+          const replyHtml = buildCustomerReplyHtml(
+              "Vielen Dank!",
+              "Deine Gutschein-Bestellung ist bei uns eingegangen",
+              "Hallo <strong>" + escapeHtml(name) + "</strong>,<br><br>vielen Dank für deine Bestellung von " + gutscheine.length + " Flug-Gutscheinen beim Segelflugplatz Altdorf-Hagenhausen! Jeder Gutschein wird einzeln für die beschenkte Person ausgestellt.",
+              gutscheine, null, gutscheinSumme, null, data.zustellung, paymentHtml,
+              widerrufMail.buildWiderrufsbelehrungHtml(),
+          );
+          await transporter.sendMail({
+            from,
+            to: email,
+            subject: "Deine Gutschein-Bestellung beim Segelflugplatz Altdorf",
+            html: replyHtml,
+          });
+        } else if (formType === "gutschein") {
           const flugdauer = data.flugdauer || getFlugdauer(data.flugart || "", parseInt(data.zusatzzeit || "0", 10));
           const qrUrl = buildEpcQrUrl(name, data.wert);
           const paymentHtml = buildPaymentInfoHtml(name, data.wert || "", data.zustellung || "", qrUrl);
@@ -723,7 +796,7 @@ async function sendPickupSettledMail(order, result, viaLabel, fromHandoverLink) 
     {label: "Gutscheinwert", value: (order.wert || "") + " €", style: "font-weight: bold; color: #0ea5e9;"},
     {label: "Empfänger", value: order.empfaenger || ""},
     {label: "Zustellung", value: order.zustellung || ""},
-    {label: "Flugdauer", value: flugdauer},
+    {label: "Flugdauer", value: flugdauer === "pauschal" ? "" : flugdauer},
     {label: "Gutschein-Nr.", value: (result.voucherNumbers || []).join(", ")},
     {label: "Bestätigt über", value: viaLabel},
     {label: "Status", value: completed ? "BEZAHLT & ABGESCHLOSSEN" : "BEZAHLT — Gutschein noch erstellen",
@@ -774,9 +847,32 @@ exports.markPickupPaid = onCall(
         throw new HttpsError("invalid-argument", "Ungültige Bestell-ID.");
       }
       const viaLabel = userEmail === VEREINS_EMAIL ? "Admin (intern)" : "Bestellungen-Seite";
-      const result = await settlePickupOrder(orderId, userEmail === VEREINS_EMAIL ? "admin" : "bestellungen");
+      const via = userEmail === VEREINS_EMAIL ? "admin" : "bestellungen";
+      const result = await settlePickupOrder(orderId, via);
       if (result.status === "missing") throw new HttpsError("not-found", "Bestellung nicht gefunden.");
       if (result.status === "notPickup") throw new HttpsError("failed-precondition", "Keine Abholungs-Bestellung.");
+
+      // Sammelbestellung: die ganze Gruppe wurde zusammen bar bezahlt → alle Gutscheine der Gruppe verbuchen
+      const gruppeId = result.order && result.order.gruppeId;
+      if (typeof gruppeId === "string" && gruppeId) {
+        const geschwister = await getFirestore().collection("voucherOrders").where("gruppeId", "==", gruppeId).get();
+        for (const d of geschwister.docs) {
+          if (d.id === orderId) continue;
+          const r = await settlePickupOrder(d.id, via);
+          if (r.status === "ok") result.status = "ok";
+          if (r.status === "ok" || r.status === "already") {
+            result.completed = result.completed && !!r.completed;
+            result.voucherNumbers = (result.voucherNumbers || []).concat(r.voucherNumbers || []);
+          }
+        }
+        result.order = {
+          ...result.order,
+          flugart: geschwister.size + " Gutscheine (Sammelbestellung)",
+          empfaenger: geschwister.docs.map((d) => d.data().empfaenger || "").filter(Boolean).join(", "),
+          wert: result.order.gruppeSumme || result.order.wert,
+          flugdauer: "pauschal",
+        };
+      }
 
       let mailSent = false;
       if (result.status === "ok" && notify) {

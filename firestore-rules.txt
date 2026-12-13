@@ -61,7 +61,8 @@ service cloud.firestore {
                          'name', 'email', 'telefon', 'flugart', 'zusatzzeit',
                          'wert', 'empfaenger', 'grusstext', 'zustellung',
                          'wertAnzeigen', 'status', 'paid', 'timestamp',
-                         'flugdauer', 'anlass', 'schreibstil'
+                         'flugdauer', 'anlass', 'schreibstil',
+                         'gruppeId', 'gruppeNr', 'gruppeAnzahl', 'gruppeSumme'
                        ])
                     && request.resource.data.name is string
                     && request.resource.data.name.size() <= 200
@@ -102,6 +103,18 @@ service cloud.firestore {
                         || request.resource.data.status == 'neu')
                     && (!('timestamp' in request.resource.data)
                         || request.resource.data.timestamp is number)
+                    // Sammelbestellung: mehrere Gutscheine einer Bestellung teilen sich gruppeId
+                    && (!('gruppeId' in request.resource.data)
+                        || (request.resource.data.gruppeId is string
+                            && request.resource.data.gruppeId.size() <= 40))
+                    && (!('gruppeNr' in request.resource.data)
+                        || request.resource.data.gruppeNr is int)
+                    && (!('gruppeAnzahl' in request.resource.data)
+                        || (request.resource.data.gruppeAnzahl is int
+                            && request.resource.data.gruppeAnzahl <= 10))
+                    && (!('gruppeSumme' in request.resource.data)
+                        || (request.resource.data.gruppeSumme is string
+                            && request.resource.data.gruppeSumme.size() <= 20))
                     && (!('wertAnzeigen' in request.resource.data)
                         || request.resource.data.wertAnzeigen is bool);
       allow read, update, delete: if isBestellungUser();
