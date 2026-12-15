@@ -383,7 +383,7 @@
                     </div>
                 </div>
                 <fieldset class="form-group" style="margin-top: 20px; border: none; padding: 0;">
-                    <legend style="font-weight: 600; padding: 0; margin-bottom: 8px; font-size: inherit;">Zustellung *</legend>
+                    <legend style="padding: 0; margin-bottom: 8px;">Zustellung *</legend>
                     <div style="display: flex; flex-direction: column; gap: 10px;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: normal;">
                             <input type="radio" name="zustellung" value="E-Mail (Zahlung per Überweisung)" required style="width: auto; margin: 0;">
@@ -417,9 +417,9 @@
                 </div>
                 <div class="form-responsive" style="margin-top: 20px;">
                     <div class="form-group" id="gutschein-zusatzzeit-wrap" style="opacity: 0.4;">
-                        <label for="gutschein-zusatzzeit">Optional: Zusätzliche Flugzeit (<span id="zusatzzeit-label" style="cursor:help; text-decoration:underline dotted; text-underline-offset:3px;" title="Wähle zuerst eine Flugart">Minuten</span>)</label>
+                        <label for="gutschein-zusatzzeit">Zusätzliche <span id="zusatzzeit-label" style="cursor:help; text-decoration:underline dotted; text-underline-offset:3px;" title="Wähle zuerst eine Flugart">Minuten</span></label>
                         <input type="number" id="gutschein-zusatzzeit" name="zusatzzeit" min="0" max="120" value="0" placeholder="0" disabled oninput="updateGutscheinWert()">
-                        <small style="color:var(--text-light);">Über die inkludierte Grundzeit hinaus</small>
+                        <small style="color:var(--text-light);">Optional, über die inkludierte Grundzeit hinaus</small>
                     </div>
                     <div class="form-group">
                         <label>Gutscheinwert</label>
@@ -434,12 +434,12 @@
 
                 <fieldset class="form-optional">
                     <legend>Optional: für die KI-Textgenerierung</legend>
-                    <div style="display: flex; gap: 15px; flex-wrap: wrap;">
-                        <div class="form-group" style="flex: 1;">
+                    <div class="form-responsive">
+                        <div class="form-group">
                             <label for="ki-anlass">Anlass</label>
                             <input type="text" id="ki-anlass" name="anlass" placeholder="z.B. Geburtstag, Weihnachten...">
                         </div>
-                        <div class="form-group" style="flex: 1;">
+                        <div class="form-group">
                             <label for="ki-schreibstil">Schreibstil</label>
                             <select id="ki-schreibstil">
                                 <option value="">— Standard —</option>
