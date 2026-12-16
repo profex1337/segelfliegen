@@ -251,6 +251,10 @@
         var frage = gruppe.length > 1
             ? 'Sammelbestellung von ' + (order.name || '') + ': ' + gruppe.length + ' Gutscheine, zusammen ' + (order.gruppeSumme || '') + ' \u20AC.\n\nAlle als bezahlt markieren?'
             : 'Bestellung von ' + (order.name || '') + ' als bezahlt markieren?';
+        if ((order.zustellung || '').indexOf('Abholung') === -1) {
+            frage += '\n\n' + (gruppe.length > 1 ? 'Die Gutscheine werden' : 'Der Gutschein wird') + ' dann automatisch erstellt und per E-Mail an '
+                + (order.email || 'den Besteller') + ' geschickt.';
+        }
         if (!confirm(frage)) return;
 
         // Abholung: serverseitig verbuchen — bezahlt + (falls Gutschein schon erstellt) abschließen
@@ -278,6 +282,33 @@
             return;
         }
 
+        // Überweisung: Gutschein wird automatisch erstellt und per Mail an den Besteller geschickt, Bestellung abgeschlossen
+        functions.httpsCallable('markTransferPaid')({ orderId: docId, notify: true })
+            .then(function(res) {
+                var d = res.data || {};
+                if (d.status === 'ok') {
+                    showSuccess('Bezahlt verbucht. ' + ((d.voucherNumbers || []).length > 1 ? 'Die Gutscheine wurden' : 'Der Gutschein wurde')
+                        + ' an ' + (d.to || order.email || '') + ' geschickt, die Bestellung ist abgeschlossen.');
+                } else if (d.status === 'already') {
+                    showSuccess('Diese Bestellung ist bereits erledigt.');
+                } else if (d.status === 'busy') {
+                    alert('Der Versand läuft gerade schon. Bitte kurz warten und die Seite neu laden.');
+                } else if (d.status === 'mailFehler') {
+                    alert('Bezahlt verbucht, aber: ' + (d.grund || 'Versand fehlgeschlagen.') + '\n\nBitte kurz Stefan bzw. info@segelfliegen-altdorf.de Bescheid geben.');
+                } else if (d.status === 'pruefung') {
+                    if (confirm('Automatischer Versand nicht möglich:\n\n' + (d.grund || '') + '\n\nNur als bezahlt markieren? Den Gutschein erstellt dann der Verein von Hand.')) {
+                        nurBezahltMarkieren(order, gruppe);
+                    }
+                }
+            })
+            .catch(function(e) {
+                console.error('Fehler:', e);
+                alert('Fehler: ' + e.message);
+            });
+    }
+
+    // Bisheriger Weg ohne Versand (wenn die Bestellung nicht zur Preisliste passt)
+    function nurBezahltMarkieren(order, gruppe) {
         var batch = db.batch();
         gruppe.forEach(function(o) { batch.update(db.collection('voucherOrders').doc(o.id), { paid: true }); });
         var mailOrder = zusammenfassen(order, gruppe);

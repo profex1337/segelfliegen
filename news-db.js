@@ -1859,7 +1859,30 @@ async function startVoucherLogic() {
             }
             return;
         }
-        if (gruppe.length > 1 && !confirm((currentStatus ? 'Wieder als unbezahlt markieren?' : 'Als bezahlt markieren?') + gruppenText)) return;
+        // Überweisung: "Bezahlt" erstellt den Gutschein und schickt ihn per Mail an den Besteller (Server: markTransferPaid)
+        if (!currentStatus) {
+            var bestellung = cachedOrders.find(function(o) { return o.id === docId; }) || {};
+            if (!confirm('Als bezahlt markieren?' + gruppenText + '\n\n' + (gruppe.length > 1 ? 'Die Gutscheine werden' : 'Der Gutschein wird')
+                + ' dann automatisch erstellt und per E-Mail an ' + (bestellung.email || 'den Besteller') + ' geschickt (Kopie an info@).')) return;
+            try {
+                const { getFunctions, httpsCallable } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js');
+                const { getApp } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+                const markPaid = httpsCallable(getFunctions(getApp(), 'europe-west1'), 'markTransferPaid');
+                const res = await markPaid({ orderId: docId, notify: false });
+                const d = res.data || {};
+                if (d.status === 'pruefung') {
+                    if (!confirm('Automatischer Versand nicht m\u00F6glich:\n\n' + (d.grund || '') + '\n\nNur als bezahlt markieren? Den Gutschein erstellst du dann wie bisher von Hand.')) return;
+                } else {
+                    if (d.status === 'mailFehler') alert('Als bezahlt verbucht, aber: ' + (d.grund || 'Versand fehlgeschlagen.') + '\n\nBitte \u201E\u00DCbernehmen\u201C und \u201EPDF per E-Mail senden\u201C.');
+                    else if (d.status === 'busy') alert('Der Versand l\u00E4uft gerade schon (zweites Fenster?). Bitte kurz warten.');
+                    return;
+                }
+            } catch (e) {
+                console.error('Bezahlt (\u00DCberweisung) fehlgeschlagen:', e);
+                alert('Fehler: ' + (e.message || e));
+                return;
+            }
+        } else if (gruppe.length > 1 && !confirm('Wieder als unbezahlt markieren?' + gruppenText)) return;
         try {
             var ids = gruppe.length > 1 ? gruppe.map(function(o) { return o.id; }) : [docId];
             await Promise.all(ids.map(function(id) { return updateDoc(doc(db, 'voucherOrders', id), { paid: !currentStatus }); }));

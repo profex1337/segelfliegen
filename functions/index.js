@@ -69,6 +69,17 @@ const ORDER_ADMIN_LINK_HTML = buildAdminLinkHtml(
 );
 
 // E-Mail-Adresse validieren (RFC 5322 vereinfacht)
+// Testbestellung: Name im Formular beginnt mit "TEST" (z. B. "TEST Anna"). Dann geht nichts an Jörg, den Kassier
+// oder Dan, alles nur an info@. Ungefährlich, weil eine solche Bestellung dadurch nur weniger Empfänger hat.
+function isTestOrderName(name) {
+  return /^\s*TEST\b/.test(String(name || ""));
+}
+
+// Jörg bzw. bei Testbestellungen info@
+function joergOrTest(order) {
+  return isTestOrderName(order && order.name) ? VEREINS_EMAIL : JOERG_EMAIL;
+}
+
 function isValidEmail(email) {
   return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email);
 }
@@ -489,11 +500,12 @@ exports.sendPublicEmail = onRequest(
         const actionHtml = formType === "gutschein" ? ORDER_ADMIN_LINK_HTML : "";
         const html = buildNotificationHtml(subject, name, email, telefon, notificationMsg, detailsHtml, actionHtml);
 
-        // Benachrichtigung an Verein
+        // Benachrichtigung an Verein (Testbestellung: nur info@)
+        const testBestellung = formType === "gutschein" && isTestOrderName(name);
         await transporter.sendMail({
           from,
           to: VEREINS_EMAIL,
-          cc: ccList.join(","),
+          cc: testBestellung ? undefined : ccList.join(","),
           replyTo: email,
           subject,
           html,
@@ -643,7 +655,8 @@ exports.sendAdminEmail = onCall(
           const info = await transporter.sendMail({
             from,
             to: VEREINS_EMAIL,
-            cc: "dan@segelfliegen-altdorf.de" + (((safeOrder.zustellung || "").indexOf("Abholung") !== -1 && (safeOrder.zustellung || "").indexOf("Flugplatz") === -1) ? ",joergsperber@arcor.de" : ""),
+            cc: isTestOrderName(safeOrder.name) ? undefined
+              : "dan@segelfliegen-altdorf.de" + (((safeOrder.zustellung || "").indexOf("Abholung") !== -1 && (safeOrder.zustellung || "").indexOf("Flugplatz") === -1) ? ",joergsperber@arcor.de" : ""),
             subject,
             html,
           });
@@ -818,7 +831,7 @@ async function sendPickupSettledMail(order, result, viaLabel, fromHandoverLink) 
     from: `"Segelflugplatz Altdorf" <${process.env.SMTP_USER}>`,
     to: VEREINS_EMAIL,
     // Jörg bei Altdorf-Abholungen informieren — außer er hat selbst über seinen Link bestätigt
-    cc: "dan@segelfliegen-altdorf.de"
+    cc: isTestOrderName(order.name) ? undefined : "dan@segelfliegen-altdorf.de"
         + (isAltdorfPickup(order.zustellung) && !fromHandoverLink ? "," + JOERG_EMAIL : ""),
     subject,
     html,
@@ -997,6 +1010,60 @@ exports.getVoucherReport = onCall(
     },
 );
 
+// Mail an Jörg: Gutschein(e) zur Abholung + Bestätigungs-Button (manuell "An Jörg senden" und automatisch)
+// posten: [{number, empfaenger, flugart, flugdauer, wert}] — mehrere bei einer Sammelbestellung
+function buildPickupHandoverMail(order, posten, isPaid, confirmUrl) {
+  const mehrere = posten.length > 1;
+  const wert = mehrere ? summeEuro(posten.map((p) => p.wert)) : (posten[0].wert || "");
+  const rows = [];
+  if (mehrere) {
+    posten.forEach((p, k) => rows.push({
+      label: "Gutschein " + (k + 1),
+      value: p.number + "\n" + (p.empfaenger || "") + " · " + (p.flugart || ""),
+      style: "white-space: pre-line;",
+    }));
+  } else {
+    const p = posten[0];
+    rows.push(
+        {label: "Gutschein-Nr.", value: p.number},
+        {label: "Empfänger", value: p.empfaenger || ""},
+        {label: "Flugart", value: p.flugart || ""},
+        {label: "Flugdauer", value: p.flugdauer === "pauschal" ? "" : (p.flugdauer || "")},
+    );
+  }
+  rows.push(isPaid
+    ? {label: "Zahlung", value: "Bereits bezahlt, NICHTS kassieren", style: "font-weight: bold; color: #2e7d32; font-size: 16px;"}
+    : {label: "Bar kassieren", value: wert ? wert + " €" : "", style: "font-weight: bold; color: #c62828; font-size: 16px;"});
+  let detailsHtml = "";
+  let i = 0;
+  rows.forEach((row) => {
+    if (!row.value) return;
+    detailsHtml += buildDetailRow(row.label, row.value, i++, row.style);
+  });
+  const buttonHtml = buildAdminLinkHtml(
+      confirmUrl,
+      isPaid ? (mehrere ? "Gutscheine übergeben" : "Gutschein übergeben") : "Übergeben & " + (wert ? wert + " € " : "Geld ") + "erhalten",
+      "Erst klicken, wenn " + (mehrere ? "die Gutscheine übergeben" : "der Gutschein übergeben") + (isPaid ? "" : " und bezahlt")
+        + " " + (mehrere ? "sind" : "ist") + ". Danach folgt noch eine Bestätigungsseite.",
+  );
+  const subject = mehrere
+    ? posten.length + " Gutscheine zur Abholung: " + sanitizeHeader(order.name || "")
+    : "Gutschein zur Abholung: " + sanitizeHeader(posten[0].empfaenger || order.name || "");
+  const text = mehrere
+    ? "Hallo Jörg,\n\ndie " + posten.length + " Gutscheine für diese Bestellung liegen als PDF im Anhang. "
+      + (isPaid ? "Der Besteller holt sie bei dir ab. Sie sind bereits bezahlt, bitte nichts kassieren.\n\n"
+                : "Der Besteller holt sie bei dir ab und zahlt bar, zusammen " + wert + " €.\n\n")
+      + "Sobald die Gutscheine übergeben" + (isPaid ? "" : " und bezahlt") + " sind, klick bitte einfach auf den Button unten. "
+      + "Damit ist die Bestellung erledigt und die Gutscheine sind freigeschaltet."
+    : "Hallo Jörg,\n\nder Gutschein für diese Bestellung liegt als PDF im Anhang. "
+      + (isPaid ? "Der Besteller holt ihn bei dir ab. Er ist bereits bezahlt, bitte nichts kassieren.\n\n"
+                : "Der Besteller holt ihn bei dir ab und zahlt bar.\n\n")
+      + "Sobald der Gutschein übergeben" + (isPaid ? "" : " und bezahlt") + " ist, klick bitte einfach auf den Button unten. "
+      + "Damit ist die Bestellung erledigt und der Gutschein freigeschaltet.";
+  const html = buildNotificationHtml(subject, order.name || "", order.email || "", order.telefon || "", text, detailsHtml, buttonHtml);
+  return {subject, html};
+}
+
 // "An Jörg senden": Gutschein-PDF + Einmal-Link zur Übergabe-Bestätigung an Jörg (Abholung Altdorf)
 exports.sendPickupHandover = onCall(
     {
@@ -1071,44 +1138,21 @@ exports.sendPickupHandover = onCall(
       });
       const confirmUrl = CONFIRM_PICKUP_URL + "?o=" + encodeURIComponent(orderId) + "&t=" + token;
 
-      const wert = order.wert || "";
-      const flugdauer = order.flugdauer || getFlugdauer(order.flugart || "", parseInt(order.zusatzzeit || "0", 10));
-      let detailsHtml = "";
-      let i = 0;
-      [
-        {label: "Gutschein-Nr.", value: number},
-        {label: "Empfänger", value: order.empfaenger || ""},
-        {label: "Flugart", value: order.flugart || ""},
-        {label: "Flugdauer", value: flugdauer},
-        isPaid
-          ? {label: "Zahlung", value: "Bereits bezahlt — NICHTS kassieren", style: "font-weight: bold; color: #2e7d32; font-size: 16px;"}
-          : {label: "Bar kassieren", value: wert ? wert + " €" : "", style: "font-weight: bold; color: #c62828; font-size: 16px;"},
-      ].forEach((row) => {
-        if (!row.value) return;
-        detailsHtml += buildDetailRow(row.label, row.value, i++, row.style);
-      });
-      const buttonHtml = buildAdminLinkHtml(
-          confirmUrl,
-          isPaid ? "Gutschein übergeben" : "Übergeben & " + (wert ? wert + " € " : "Geld ") + "erhalten",
-          isPaid ? "Erst klicken, wenn der Gutschein übergeben ist — danach folgt noch eine Bestätigungsseite."
-                 : "Erst klicken, wenn der Gutschein übergeben und bezahlt ist — danach folgt noch eine Bestätigungsseite.",
-      );
-      const subject = "Gutschein zur Abholung: " + sanitizeHeader(order.empfaenger || order.name || "");
-      const html = buildNotificationHtml(subject, order.name || "", order.email || "", order.telefon || "",
-          "Hallo Jörg,\n\nder Gutschein für diese Bestellung liegt als PDF im Anhang. "
-          + (isPaid ? "Der Besteller holt ihn bei dir ab — er ist bereits bezahlt, bitte nichts kassieren.\n\n"
-                    : "Der Besteller holt ihn bei dir ab und zahlt bar.\n\n")
-          + "Sobald der Gutschein übergeben" + (isPaid ? "" : " und bezahlt") + " ist, klick bitte einfach auf den Button unten — "
-          + "damit ist die Bestellung erledigt und der Gutschein freigeschaltet.",
-          detailsHtml, buttonHtml);
+      const mail = buildPickupHandoverMail(order, [{
+        number,
+        empfaenger: order.empfaenger || "",
+        flugart: order.flugart || "",
+        flugdauer: order.flugdauer || getFlugdauer(order.flugart || "", parseInt(order.zusatzzeit || "0", 10)),
+        wert: order.wert || "",
+      }], isPaid, confirmUrl);
 
       try {
         const info = await createTransporter().sendMail({
           from: `"Segelflugplatz Altdorf" <${process.env.SMTP_USER}>`,
-          to: JOERG_EMAIL,
-          cc: VEREINS_EMAIL,
-          subject,
-          html,
+          to: joergOrTest(order),
+          cc: isTestOrderName(order.name) ? undefined : VEREINS_EMAIL,
+          subject: mail.subject,
+          html: mail.html,
           attachments: [{
             filename: safeFilename,
             content: Buffer.from(pdfBase64, "base64"),
@@ -1187,18 +1231,30 @@ exports.confirmPickup = onRequest(
           return;
         }
 
-        const alreadyPaid = order.paid === true;
+        // Sammelbestellung: alle Bestellungen der Gruppe, die mit demselben Link verschickt wurden
+        let gruppe = [{id: orderId, data: order}];
+        if (typeof order.gruppeId === "string" && order.gruppeId) {
+          gruppe = (await ordersOfGroup(orderId, order))
+              .filter((o) => o.id === orderId || tokenMatches(token, o.data.handoverTokenHash));
+        }
+        const mehrere = gruppe.length > 1;
+        const betrag = mehrere ? summeEuro(gruppe.map((o) => o.data.wert)) : (order.wert || "");
+        const alreadyPaid = gruppe.every((o) => o.data.paid === true);
         const summary = "<table>"
-            + "<tr><td>Gutschein-Nr.</td><td><strong>" + escapeHtml(order.handoverVoucherNumber || "—") + "</strong></td></tr>"
-            + "<tr><td>Besteller</td><td>" + escapeHtml(order.name || "—") + "</td></tr>"
-            + "<tr><td>Empfänger</td><td>" + escapeHtml(order.empfaenger || "—") + "</td></tr>"
-            + "<tr><td>Flugart</td><td>" + escapeHtml(order.flugart || "—") + "</td></tr>"
+            + (mehrere
+              ? gruppe.map((o, k) => "<tr><td>Gutschein " + (k + 1) + "</td><td><strong>" + escapeHtml(o.data.handoverVoucherNumber || "—")
+                  + "</strong><br>" + escapeHtml(o.data.empfaenger || "—") + " · " + escapeHtml(o.data.flugart || "—") + "</td></tr>").join("")
+                + "<tr><td>Besteller</td><td>" + escapeHtml(order.name || "—") + "</td></tr>"
+              : "<tr><td>Gutschein-Nr.</td><td><strong>" + escapeHtml(order.handoverVoucherNumber || "—") + "</strong></td></tr>"
+                + "<tr><td>Besteller</td><td>" + escapeHtml(order.name || "—") + "</td></tr>"
+                + "<tr><td>Empfänger</td><td>" + escapeHtml(order.empfaenger || "—") + "</td></tr>"
+                + "<tr><td>Flugart</td><td>" + escapeHtml(order.flugart || "—") + "</td></tr>")
             + (alreadyPaid
-              ? "<tr><td>Zahlung</td><td><strong style=\"color:#2e7d32;\">bereits bezahlt — nichts kassieren</strong></td></tr>"
-              : "<tr><td>Betrag (bar)</td><td><strong>" + escapeHtml(order.wert ? order.wert + " €" : "—") + "</strong></td></tr>")
+              ? "<tr><td>Zahlung</td><td><strong style=\"color:#2e7d32;\">bereits bezahlt, nichts kassieren</strong></td></tr>"
+              : "<tr><td>Betrag (bar)</td><td><strong>" + escapeHtml(betrag ? betrag + " €" : "—") + "</strong></td></tr>")
             + "</table>";
 
-        if (order.paid === true && order.status === "abgeschlossen") {
+        if (gruppe.every((o) => o.data.paid === true && o.data.status === "abgeschlossen")) {
           sendPickupPage(res, 200, "Bereits erledigt", summary
               + "<p>Diese Übergabe ist schon bestätigt — es ist nichts mehr zu tun. Danke!</p>", "ok");
           return;
@@ -1213,17 +1269,36 @@ exports.confirmPickup = onRequest(
               + "<form method=\"post\" action=\"" + CONFIRM_PICKUP_URL + "?o=" + encodeURIComponent(orderId) + "&amp;t=" + encodeURIComponent(token) + "\">"
               + "<input type=\"hidden\" name=\"o\" value=\"" + escapeHtml(orderId) + "\">"
               + "<input type=\"hidden\" name=\"t\" value=\"" + escapeHtml(token) + "\">"
-              + "<button type=\"submit\">✔ " + (alreadyPaid ? "Gutschein übergeben"
-                : "Übergeben &amp; " + escapeHtml(order.wert ? order.wert + " € " : "Geld ") + "erhalten") + "</button>"
-              + "</form><div class=\"hint\">Danach ist die Bestellung abgeschlossen und der Gutschein freigeschaltet.</div>", "info");
+              + "<button type=\"submit\">✔ " + (alreadyPaid ? (mehrere ? "Gutscheine übergeben" : "Gutschein übergeben")
+                : "Übergeben &amp; " + escapeHtml(betrag ? betrag + " € " : "Geld ") + "erhalten") + "</button>"
+              + "</form><div class=\"hint\">Danach ist die Bestellung abgeschlossen und " + (mehrere ? "die Gutscheine sind" : "der Gutschein ist") + " freigeschaltet.</div>", "info");
           return;
         }
 
-        // POST: verbuchen
+        // POST: verbuchen (bei einer Sammelbestellung alle Gutscheine dieses Links)
         const result = await settlePickupOrder(orderId, "uebergabe-link");
         if (result.status === "missing" || result.status === "notPickup") {
           sendPickupPage(res, 404, "Link ungültig", invalidHtml, "warn");
           return;
+        }
+        if (mehrere) {
+          for (const o of gruppe) {
+            if (o.id === orderId) continue;
+            const r = await settlePickupOrder(o.id, "uebergabe-link");
+            if (r.status === "ok") result.status = "ok";
+            if (r.status === "ok" || r.status === "already") {
+              result.completed = result.completed && !!r.completed;
+              result.voucherNumbers = (result.voucherNumbers || []).concat(r.voucherNumbers || []);
+            } else {
+              result.completed = false;
+            }
+          }
+          result.order = Object.assign({}, result.order, {
+            flugart: gruppe.length + " Gutscheine (Sammelbestellung)",
+            empfaenger: gruppe.map((o) => o.data.empfaenger || "").filter(Boolean).join(", "),
+            wert: betrag,
+            flugdauer: "pauschal",
+          });
         }
         let mailOk = result.status !== "ok";
         if (result.status === "ok") {
@@ -1237,18 +1312,495 @@ exports.confirmPickup = onRequest(
         if (!result.completed) {
           // Kein (gültiger) Gutschein mehr verknüpft — Zahlung ist verbucht, Rest muss der Verein klären
           sendPickupPage(res, 200, "Zahlung verbucht", summary
-              + "<p>Die Zahlung ist verbucht. Der Gutschein ist im System aber nicht mehr mit dieser Bestellung verknüpft — "
+              + "<p>Die Zahlung ist verbucht. " + (mehrere ? "Mindestens ein Gutschein ist" : "Der Gutschein ist") + " im System aber nicht mehr mit dieser Bestellung verknüpft. "
               + "bitte kurz bei Stefan bzw. unter info@segelfliegen-altdorf.de melden.</p>", "warn");
           return;
         }
         sendPickupPage(res, 200, "Danke — erledigt!", summary
-            + "<p>Die Bestellung ist als <strong>bezahlt und abgeschlossen</strong> verbucht, der Gutschein ist freigeschaltet."
+            + "<p>Die Bestellung ist als <strong>bezahlt und abgeschlossen</strong> verbucht, " + (mehrere ? "die Gutscheine sind" : "der Gutschein ist") + " freigeschaltet."
             + (mailOk ? " Der Verein wurde automatisch informiert." : "") + "</p>", "ok");
       } catch (e) {
         console.error("confirmPickup Fehler:", e);
         sendPickupPage(res, 500, "Technischer Fehler",
             "<p>Das hat leider nicht geklappt. Bitte versuch es gleich nochmal oder melde dich bei info@segelfliegen-altdorf.de.</p>", "warn");
       }
+    },
+);
+
+// ========== Automatischer Gutschein-Versand ==========
+// Abholung Altdorf: Bestellung geht ein → Gutschein(e) mit Zahlungsvorbehalt anlegen, PDF + Übergabe-Link an Jörg
+// (wie "An Jörg senden"). Jörg klickt nach Übergabe + Barzahlung → alles abgeschlossen (confirmPickup).
+// Überweisung: "Bezahlt" (intern + /bestellungen/) → Gutschein(e) anlegen, PDF an den Kunden, Bestellung abschließen.
+// Jede Mail geht in Kopie an info@. Flugart, Betrag und Flugdauer kommen aus dem öffentlichen Formular und werden
+// deshalb gegen die Preisliste geprüft; passt etwas nicht, bleibt es beim manuellen Weg (Info an info@).
+// Gezeichnet wird mit gutschein-render.js (gutschein-pdf.js), also genau wie in intern.html.
+
+const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const gutscheinPdf = require("./gutschein-pdf");
+
+// Schutz vor Mail-Fluten an Jörg (Bestellungen lassen sich auch direkt in Firestore anlegen)
+const AUTO_HANDOVER_MAX_PRO_STUNDE = 10;
+const MAX_GRUPPE = 10;
+
+// "48,00 €" → 48 (wie parsePrice in news-db.js)
+function parsePriceLabel(str) {
+  if (!str) return 0;
+  return parseFloat(String(str).replace(/[^\d,]/g, "").replace(",", ".")) || 0;
+}
+
+// Minutenpreis zur Flugart (wie findPerMinPrice in news-db.js)
+function findPerMinPrice(items, baseLabel) {
+  const lower = String(baseLabel || "").toLowerCase();
+  const perMinItems = items.filter((i) => !!i.perMinute && i.label);
+  for (const item of perMinItems) {
+    const keywords = String(item.label).toLowerCase().replace(/verl.ngerung\s*/i, "").trim();
+    if (keywords && lower.indexOf(keywords) !== -1) return parsePriceLabel(item.price);
+  }
+  return 0;
+}
+
+async function loadPriceItems() {
+  const snap = await getFirestore().collection("prices").get();
+  return snap.docs.map((d) => d.data());
+}
+
+// Bestellung gegen die Preisliste prüfen. Ergebnis: {ok, wert, flugdauer} oder {ok: false, grund}
+function checkOrderAgainstPrices(order, items) {
+  const flugart = String(order.flugart || "").trim();
+  const item = items.find((i) => !!i.gutschein && i.label && String(i.label).trim() === flugart);
+  if (!item) return {ok: false, grund: "Flugart „" + flugart + "“ steht nicht (mehr) in der Preisliste"};
+  const zRoh = String(order.zusatzzeit === undefined || order.zusatzzeit === null ? "0" : order.zusatzzeit).trim() || "0";
+  if (!/^\d{1,3}$/.test(zRoh)) return {ok: false, grund: "Zusatzzeit ungültig"};
+  const zusatz = parseInt(zRoh, 10);
+  const perMin = findPerMinPrice(items, item.label);
+  if (zusatz > 120 || (perMin === 0 && zusatz > 0)) return {ok: false, grund: "Zusatzzeit bei dieser Flugart nicht möglich"};
+  const summe = Math.round((parsePriceLabel(item.price) + zusatz * perMin) * 100) / 100;
+  const bestellt = parseEuroValue(order.wert);
+  const wert = summe.toFixed(2).replace(".", ",");
+  if (bestellt === null || Math.abs(bestellt - summe) > 0.005) {
+    return {ok: false, grund: "Betrag " + (order.wert || "—") + " € passt nicht zur Preisliste (" + wert + " €)"};
+  }
+  const desc = String(item.description || "").trim();
+  const flugdauer = desc ? (zusatz > 0 ? desc + " + " + zusatz + " Min. zusätzlich" : desc) : getFlugdauer(flugart, zusatz);
+  return {ok: true, wert, flugdauer, zusatz};
+}
+
+// Datum/Uhrzeit in deutscher Zeit, zerlegt
+function berlinParts(ms) {
+  const teile = new Intl.DateTimeFormat("de-DE", {
+    timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(ms));
+  const t = (typ) => (teile.find((p) => p.type === typ) || {}).value || "";
+  return {y: t("year"), mo: t("month"), d: t("day"), h: t("hour"), mi: t("minute")};
+}
+
+// Gültig bis = heute + 3 Jahre (wie intern.html; 29.02. wird wie dort zum 01.03.)
+function validUntilBerlin(ms) {
+  const p = berlinParts(ms);
+  const jahr = parseInt(p.y, 10) + 3;
+  if (p.mo === "02" && p.d === "29" && !(jahr % 4 === 0 && (jahr % 100 !== 0 || jahr % 400 === 0))) return "01.03." + jahr;
+  return p.d + "." + p.mo + "." + jahr;
+}
+
+// Gutschein zur Bestellung anlegen (Transaktion). Gibt es schon einen gültigen, wird dieser genommen.
+// Nummer wie in intern.html: GS-JJJJ-MMTT-HHMM, bei Kollision -2, -3, …
+async function ensureVoucherForOrder(orderId, check, paymentPending) {
+  const db = getFirestore();
+  const orderRef = db.collection("voucherOrders").doc(orderId);
+  return db.runTransaction(async (tx) => {
+    const oSnap = await tx.get(orderRef);
+    if (!oSnap.exists) throw new Error("Bestellung " + orderId + " fehlt");
+    const order = oSnap.data();
+    const vSnap = await tx.get(db.collection("vouchers").where("orderId", "==", orderId));
+    const vorhanden = vSnap.docs.find((d) => {
+      const v = d.data();
+      return !v.redeemed && !v.supersededBy && (!order.handoverVoucherNumber || v.number === order.handoverVoucherNumber);
+    });
+    if (vorhanden) {
+      const v = vorhanden.data();
+      if (!paymentPending && v.paymentPending) tx.update(vorhanden.ref, {paymentPending: false});
+      return Object.assign({}, v, {id: vorhanden.id, paymentPending: !!(paymentPending && v.paymentPending), neu: false});
+    }
+    const now = Date.now();
+    const p = berlinParts(now);
+    const basis = "GS-" + p.y + "-" + p.mo + p.d + "-" + p.h + p.mi;
+    let nummer = null;
+    for (let n = 1; n <= 30 && !nummer; n++) {
+      const kandidat = n === 1 ? basis : basis + "-" + n;
+      const q = await tx.get(db.collection("vouchers").where("number", "==", kandidat).limit(1));
+      if (q.empty) nummer = kandidat;
+    }
+    if (!nummer) throw new Error("Keine freie Gutschein-Nr. gefunden");
+    const data = {
+      recipient: String(order.empfaenger || "").trim(),
+      flightType: String(order.flugart || "").trim(),
+      greeting: String(order.grusstext || "").trim(),
+      number: nummer,
+      value: check.wert,
+      validUntil: validUntilBerlin(now),
+      zusatzzeit: String(check.zusatz || 0),
+      showValue: order.wertAnzeigen !== false,
+      flugdauer: check.flugdauer,
+      redeemed: false,
+      orderId: orderId,
+      paymentPending: !!paymentPending,
+      timestamp: now,
+    };
+    const besteller = String(order.name || "").trim();
+    if (besteller) data.ordererName = besteller;
+    const ref = db.collection("vouchers").doc();
+    tx.create(ref, data);
+    return Object.assign({}, data, {id: ref.id, neu: true});
+  });
+}
+
+// Alle Bestellungen einer Sammelbestellung (sortiert), sonst nur diese
+async function ordersOfGroup(orderId, order) {
+  const gruppeId = order && order.gruppeId;
+  if (typeof gruppeId !== "string" || !gruppeId) return [{id: orderId, data: order}];
+  const snap = await getFirestore().collection("voucherOrders").where("gruppeId", "==", gruppeId).limit(MAX_GRUPPE + 1).get();
+  const liste = snap.docs.map((d) => ({id: d.id, data: d.data()}));
+  if (!liste.some((o) => o.id === orderId)) liste.push({id: orderId, data: order});
+  return liste.sort((a, b) => (a.data.gruppeNr || 0) - (b.data.gruppeNr || 0));
+}
+
+// PDF-Anhänge zu den Gutscheinen
+function voucherAttachments(vouchers) {
+  return vouchers.map((v) => ({
+    filename: gutscheinPdf.voucherPdfFilename(v.number),
+    content: gutscheinPdf.buildVoucherPdf(v),
+    contentType: "application/pdf",
+  }));
+}
+
+function summeEuro(werte) {
+  const s = werte.reduce((a, w) => a + (parseEuroValue(w) || 0), 0);
+  return s.toFixed(2).replace(".", ",");
+}
+
+// Info an info@, wenn die Automatik nicht greifen konnte (dann gilt der manuelle Weg wie bisher)
+async function sendAutoProblemMail(order, titel, text) {
+  try {
+    const subject = titel + ": " + sanitizeHeader(order.name || "");
+    let detailsHtml = "";
+    let i = 0;
+    [
+      {label: "Empfänger", value: order.empfaenger || ""},
+      {label: "Flugart", value: order.flugart || ""},
+      {label: "Wert", value: order.wert ? order.wert + " €" : ""},
+      {label: "Zustellung", value: order.zustellung || ""},
+    ].forEach((row) => {
+      if (row.value) detailsHtml += buildDetailRow(row.label, row.value, i++);
+    });
+    await createTransporter().sendMail({
+      from: `"Segelflugplatz Altdorf" <${process.env.SMTP_USER}>`,
+      to: VEREINS_EMAIL,
+      subject,
+      html: buildNotificationHtml(subject, order.name || "", order.email || "", order.telefon || "", text, detailsHtml, VOUCHER_ADMIN_LINK_HTML),
+    });
+  } catch (e) {
+    console.error("Info-Mail (Automatik) fehlgeschlagen:", e);
+  }
+}
+
+// Abholung Altdorf: sobald die Bestellung (bei Sammelbestellungen: die letzte der Gruppe) eingeht
+exports.autoPickupHandover = onDocumentCreated(
+    {
+      document: "voucherOrders/{orderId}",
+      secrets: ["SMTP_USER", "SMTP_PASS"],
+      memory: "512MiB",
+      timeoutSeconds: 120,
+    },
+    async (event) => {
+      const snap = event.data;
+      if (!snap) return;
+      const orderId = event.params.orderId;
+      const order = snap.data() || {};
+      if (!isAltdorfPickup(order.zustellung)) return;
+      // Nur frisch eingegangene, unbezahlte Bestellungen (paid/status lassen sich beim Anlegen frei setzen)
+      if (order.paid !== false || order.status !== "neu") return;
+      const db = getFirestore();
+      let gruppe = [{id: orderId, data: order}];
+      if (typeof order.gruppeId === "string" && order.gruppeId) {
+        const anzahl = order.gruppeAnzahl;
+        if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > MAX_GRUPPE) return;
+        gruppe = await ordersOfGroup(orderId, order);
+        // Erst die letzte Bestellung der Gruppe löst den Versand aus
+        if (gruppe.length < anzahl) return;
+        if (gruppe.length > anzahl) {
+          await sendAutoProblemMail(order, "Gutschein nicht automatisch an Jörg",
+              "Die Sammelbestellung hat mehr Einträge als angegeben. Bitte die Gutscheine wie bisher von Hand erstellen und „An Jörg senden“.");
+          return;
+        }
+      }
+      const refs = gruppe.map((o) => db.collection("voucherOrders").doc(o.id));
+
+      try {
+        const seit = Date.now() - 60 * 60 * 1000;
+        const zuletzt = await db.collection("voucherOrders").where("autoHandoverAt", ">", seit).count().get();
+        if (zuletzt.data().count >= AUTO_HANDOVER_MAX_PRO_STUNDE) {
+          await sendAutoProblemMail(order, "Gutschein nicht automatisch an Jörg",
+              "In der letzten Stunde sind ungewöhnlich viele Abholungen eingegangen. Zum Schutz vor Missbrauch wurde diese nicht automatisch an Jörg geschickt. Bitte prüfen und bei Bedarf von Hand „An Jörg senden“.");
+          return;
+        }
+
+        // Genau ein Versand je Bestellung bzw. Gruppe (auch wenn mehrere Auslöser gleichzeitig laufen)
+        const bestellungen = await db.runTransaction(async (tx) => {
+          const snaps = await tx.getAll(...refs);
+          if (snaps.some((s) => !s.exists)) return null;
+          const daten = snaps.map((s) => s.data());
+          if (daten.some((d) => d.autoHandoverAt || d.handoverSentAt || d.paid !== false || d.status !== "neu" || !isAltdorfPickup(d.zustellung))) return null;
+          const now = Date.now();
+          refs.forEach((r) => tx.update(r, {autoHandoverAt: now}));
+          return daten;
+        });
+        if (!bestellungen) return;
+
+        const items = await loadPriceItems();
+        const checks = bestellungen.map((o) => checkOrderAgainstPrices(o, items));
+        const fehler = checks.map((c, i) => (c.ok ? null : (bestellungen[i].empfaenger || "Gutschein " + (i + 1)) + ": " + c.grund)).filter(Boolean);
+        if (fehler.length) {
+          await sendAutoProblemMail(order, "Gutschein nicht automatisch an Jörg",
+              "Die Bestellung passt nicht zur Preisliste, deshalb ging nichts automatisch an Jörg:\n\n" + fehler.join("\n")
+              + "\n\nBitte prüfen und den Gutschein wie bisher von Hand erstellen und „An Jörg senden“.");
+          return;
+        }
+
+        const vouchers = [];
+        for (let i = 0; i < refs.length; i++) {
+          vouchers.push(await ensureVoucherForOrder(refs[i].id, checks[i], true));
+        }
+        const attachments = voucherAttachments(vouchers);
+
+        const token = crypto.randomBytes(24).toString("hex");
+        const batch = db.batch();
+        refs.forEach((r, i) => batch.update(r, {
+          handoverTokenHash: hashToken(token),
+          handoverSentAt: Date.now(),
+          handoverVoucherNumber: vouchers[i].number,
+        }));
+        await batch.commit();
+        const confirmUrl = CONFIRM_PICKUP_URL + "?o=" + encodeURIComponent(refs[0].id) + "&t=" + token;
+        const mail = buildPickupHandoverMail(bestellungen[0], vouchers.map((v) => ({
+          number: v.number, empfaenger: v.recipient, flugart: v.flightType, flugdauer: v.flugdauer, wert: v.value,
+        })), false, confirmUrl);
+        await createTransporter().sendMail({
+          from: `"Segelflugplatz Altdorf" <${process.env.SMTP_USER}>`,
+          to: joergOrTest(bestellungen[0]),
+          cc: isTestOrderName(bestellungen[0].name) ? undefined : VEREINS_EMAIL,
+          subject: mail.subject,
+          html: mail.html,
+          attachments,
+        });
+      } catch (e) {
+        console.error("autoPickupHandover Fehler:", e);
+        await sendAutoProblemMail(order, "Gutschein nicht automatisch an Jörg",
+            "Beim automatischen Versand an Jörg ist ein Fehler aufgetreten (" + (e && e.message ? e.message : e) + "). "
+            + "Bitte in intern.html „Übernehmen“ und „An Jörg senden“.");
+      }
+    },
+);
+
+// Mail an den Kunden mit dem Gutschein / den Gutscheinen (Inhalt wie die Vorlage in intern.html)
+function buildVoucherCustomerMail(besteller, vouchers) {
+  const mehrere = vouchers.length > 1;
+  const empfaengerListe = vouchers.map((v) => v.recipient).filter(Boolean);
+  const empfaengerText = empfaengerListe.length > 1
+    ? empfaengerListe.slice(0, -1).join(", ") + " und " + empfaengerListe[empfaengerListe.length - 1]
+    : (empfaengerListe[0] || "");
+  const empfH = "<strong>" + escapeHtml(empfaengerText) + "</strong>";
+  const zeile = (label, wert, stil) => "<tr><td style=\"padding:8px 12px; color:#666; width:120px;\">" + label
+      + ":</td><td style=\"padding:8px 12px; font-weight:bold;" + (stil || "") + "\">" + escapeHtml(wert) + "</td></tr>";
+  const details = vouchers.map((v, i) => {
+    let rows = zeile("Empfänger", v.recipient) + zeile("Flugart", v.flightType)
+        + zeile("Gutscheinwert", v.value + " €", " color:#0ea5e9; font-size:16px;");
+    if (v.flugdauer && v.flugdauer !== "pauschal") rows += zeile("Flugdauer", v.flugdauer);
+    rows += zeile("Gutschein-Nr.", v.number) + zeile("Gültig bis", v.validUntil);
+    return "<div style=\"background:#f4f6f8; border-radius:8px; padding:16px; margin-bottom:" + (i < vouchers.length - 1 ? "12px" : "20px") + ";\">"
+        + "<div style=\"font-weight:bold; color:#0f3460; font-size:14px; margin-bottom:10px;\">"
+        + (mehrere ? "Gutschein " + (i + 1) + " von " + vouchers.length : "Gutschein-Details") + "</div>"
+        + "<table role=\"presentation\" style=\"width:100%; border-collapse:collapse;\">" + rows + "</table></div>";
+  }).join("");
+  const anrede = besteller ? "Hallo <strong>" + escapeHtml(besteller) + "</strong>," : "Hallo,";
+  const html = "<div style=\"font-family:system-ui,sans-serif,Arial; font-size:14px; color:#333; max-width:600px; margin:0 auto;\">"
+      + "<div style=\"background:linear-gradient(135deg,#0f3460,#1a4a8a); padding:25px; border-radius:12px 12px 0 0; text-align:center;\">"
+      + "<img src=\"" + LOGO_URL + "\" alt=\"Logo\" width=\"50\" height=\"50\" style=\"width:50px; max-width:50px; border-radius:50%; margin:0 auto 10px; display:block;\">"
+      + "<div style=\"font-size:22px; color:#fff; font-weight:bold;\">" + (mehrere ? "Deine Flug-Gutscheine" : "Dein Flug-Gutschein") + "</div>"
+      + "<div style=\"font-size:13px; color:#a8c8f0; margin-top:5px;\">Segelflugplatz Altdorf-Hagenhausen</div>"
+      + "</div>"
+      + "<div style=\"background:#fff; padding:25px; border:1px solid #e0e0e0; border-top:none;\">"
+      + "<div style=\"font-size:15px; line-height:1.7; margin-bottom:20px;\">"
+      + anrede + "<br><br>danke für deine Zahlung! Anbei erhältst du "
+      + (mehrere ? "die " + vouchers.length + " bestellten Flug-Gutscheine" : "den bestellten Flug-Gutschein")
+      + " für den Segelflugplatz Altdorf-Hagenhausen" + (mehrere ? " (je ein PDF)" : "") + ". "
+      + "Wir hoffen, du machst " + empfH + " damit eine große Freude!"
+      + "</div>"
+      + details
+      + "<div style=\"font-size:14px; line-height:1.7; margin-bottom:20px; color:#555;\">"
+      + "Damit " + empfH + " abheben " + (empfaengerListe.length > 1 ? "können" : "kann") + ", bitten wir darum, den Wunschtermin vorab telefonisch unter "
+      + "<a href=\"tel:+499189310\" style=\"color:#0f3460; font-weight:600;\">09189/310</a> zu vereinbaren "
+      + "(am Wochenende ab 9 Uhr erreichbar). Wir fliegen in unserer Saison von April bis Oktober, jeweils an den Wochenenden und Feiertagen."
+      + "</div>"
+      + "<div style=\"font-size:14px; line-height:1.7; margin-bottom:20px; color:#555;\">"
+      + "Wir freuen uns schon darauf, " + empfH + " bei uns begrüßen zu dürfen. "
+      + "Und du bist als Zuschauer am Flugplatz natürlich ebenfalls jederzeit herzlich willkommen!"
+      + "</div>"
+      + "<hr style=\"border:none; border-top:1px solid #eee; margin:20px 0;\">"
+      + "<div style=\"font-size:13px; color:#888; line-height:1.6;\">"
+      + "Viele Grüße<br><br>"
+      + "<strong style=\"color:#333;\">Segelflieger im Post-SV Nürnberg e.V.</strong><br>"
+      + "Segelflugplatz Altdorf-Hagenhausen<br>"
+      + "Tel: <a href=\"tel:+499189310\" style=\"color:#0f3460;\">09189/310</a> <span style=\"font-size:12px;\">(Wochenende)</span><br>"
+      + "E-Mail: <a href=\"mailto:info@segelfliegen-altdorf.de\" style=\"color:#0f3460;\">info@segelfliegen-altdorf.de</a><br>"
+      + "Web: <a href=\"https://www.segelfliegenaltdorf.de\" style=\"color:#0f3460;\">www.segelfliegenaltdorf.de</a>"
+      + "</div>"
+      + "</div>"
+      + "<div style=\"background:#0f3460; padding:15px; border-radius:0 0 12px 12px; text-align:center;\">"
+      + "<div style=\"color:#fff; font-size:12px; font-weight:bold;\">Segelflieger im Post-SV Nürnberg e.V.</div>"
+      + "<div style=\"color:#a8c8f0; font-size:11px; margin-top:4px;\">Segelflugplatz Altdorf-Hagenhausen &middot; segelfliegenaltdorf.de</div>"
+      + "</div>"
+      + "</div>";
+  const subject = mehrere
+    ? "Deine " + vouchers.length + " Flug-Gutscheine vom Segelflugplatz Altdorf"
+    : "Dein Flug-Gutschein" + (vouchers[0].flightType ? " (" + vouchers[0].flightType + ")" : "") + " für " + vouchers[0].recipient;
+  return {subject: sanitizeHeader(subject), html};
+}
+
+// Überweisung: "Bezahlt" → Gutschein(e) anlegen, per Mail an den Kunden (Kopie info@), Bestellung abschließen.
+// Ergebnis status: "ok" | "already" | "busy" | "pruefung" (passt nicht zur Preisliste → manuell) | "mailFehler"
+exports.markTransferPaid = onCall(
+    {
+      secrets: ["SMTP_USER", "SMTP_PASS"],
+      memory: "512MiB",
+      timeoutSeconds: 120,
+      cors: [
+        "https://www.segelfliegenaltdorf.de",
+        "https://segelfliegenaltdorf.de",
+      ],
+    },
+    async (request) => {
+      if (!request.auth) {
+        throw new HttpsError("unauthenticated", "Nicht eingeloggt.");
+      }
+      const userEmail = request.auth.token.email;
+      if (userEmail !== VEREINS_EMAIL && userEmail !== "bestellung@segelfliegen-altdorf.de") {
+        throw new HttpsError("permission-denied", "Keine Berechtigung.");
+      }
+      const {orderId, notify} = request.data || {};
+      if (!isValidDocId(orderId)) {
+        throw new HttpsError("invalid-argument", "Ungültige Bestell-ID.");
+      }
+      const via = userEmail === VEREINS_EMAIL ? "admin" : "bestellungen";
+      const db = getFirestore();
+      const snap = await db.collection("voucherOrders").doc(orderId).get();
+      if (!snap.exists) throw new HttpsError("not-found", "Bestellung nicht gefunden.");
+      const order = snap.data();
+      if (isPickupOrder(order.zustellung)) {
+        throw new HttpsError("failed-precondition", "Abholung: bitte über „Bezahlt“ für Abholungen.");
+      }
+      if (!isValidEmail(order.email || "")) {
+        return {status: "pruefung", grund: "Die E-Mail-Adresse der Bestellung ist ungültig."};
+      }
+      const gruppe = await ordersOfGroup(orderId, order);
+      if (gruppe.length > MAX_GRUPPE) {
+        return {status: "pruefung", grund: "Die Sammelbestellung hat zu viele Einträge."};
+      }
+      const offen = gruppe.filter((o) => o.data.status !== "abgeschlossen");
+      if (!offen.length) return {status: "already"};
+
+      const items = await loadPriceItems();
+      const checks = offen.map((o) => checkOrderAgainstPrices(o.data, items));
+      const fehler = checks.map((c, i) => (c.ok ? null : (offen[i].data.empfaenger || "Gutschein " + (i + 1)) + ": " + c.grund)).filter(Boolean);
+      if (fehler.length) return {status: "pruefung", grund: fehler.join("\n")};
+
+      // Bezahlt verbuchen und den Versand für sich beanspruchen (Doppelklick, zweites Fenster)
+      const refs = offen.map((o) => db.collection("voucherOrders").doc(o.id));
+      const anspruch = await db.runTransaction(async (tx) => {
+        const snaps = await tx.getAll(...refs);
+        if (snaps.some((s) => !s.exists)) return "fehlt";
+        const daten = snaps.map((s) => s.data());
+        if (daten.every((d) => d.status === "abgeschlossen")) return "already";
+        const now = Date.now();
+        if (daten.some((d) => d.voucherMailClaimAt && now - d.voucherMailClaimAt < 5 * 60 * 1000)) return "busy";
+        refs.forEach((r, i) => tx.update(r, {
+          paid: true,
+          paidAt: daten[i].paidAt || now,
+          paidVia: daten[i].paidVia || via,
+          voucherMailClaimAt: now,
+        }));
+        return "ok";
+      });
+      if (anspruch === "fehlt") throw new HttpsError("not-found", "Bestellung nicht gefunden.");
+      if (anspruch !== "ok") return {status: anspruch};
+
+      const vouchers = [];
+      let attachments;
+      try {
+        for (let i = 0; i < refs.length; i++) {
+          vouchers.push(await ensureVoucherForOrder(refs[i].id, checks[i], false));
+        }
+        attachments = voucherAttachments(vouchers);
+      } catch (e) {
+        console.error("markTransferPaid: Gutschein/PDF fehlgeschlagen:", e);
+        await Promise.all(refs.map((r) => r.update({voucherMailClaimAt: null}))).catch(() => {});
+        return {status: "mailFehler", paid: true, voucherNumbers: vouchers.map((v) => v.number),
+          grund: "Gutschein konnte nicht erstellt werden (" + (e && e.message ? e.message : e) + ")."};
+      }
+
+      const mail = buildVoucherCustomerMail(String(order.name || "").trim(), vouchers);
+      try {
+        await createTransporter().sendMail({
+          from: `"Segelflugplatz Altdorf" <${process.env.SMTP_USER}>`,
+          to: order.email,
+          bcc: VEREINS_EMAIL,
+          subject: mail.subject,
+          html: mail.html,
+          attachments,
+        });
+      } catch (e) {
+        console.error("markTransferPaid: Mail an Kunden fehlgeschlagen:", e);
+        await Promise.all(refs.map((r) => r.update({voucherMailClaimAt: null}))).catch(() => {});
+        return {status: "mailFehler", paid: true, voucherNumbers: vouchers.map((v) => v.number),
+          grund: "Die Mail an " + order.email + " konnte nicht gesendet werden."};
+      }
+
+      const now = Date.now();
+      await Promise.all(refs.map((r) => r.update({
+        status: "abgeschlossen",
+        completedAt: now,
+        voucherMailedAt: now,
+        voucherMailedTo: order.email,
+      })));
+
+      // Info an Verein + Dan (nur von /bestellungen/ aus — in intern.html klickt der Admin selbst)
+      if (notify) {
+        try {
+          const subject = "Gutschein-Bestellung bezahlt und verschickt: " + sanitizeHeader(order.name || "");
+          let detailsHtml = "";
+          let i = 0;
+          [
+            {label: "Gutscheine", value: vouchers.map((v) => v.number + " · " + v.recipient + " · " + v.flightType).join("\n"), style: "white-space: pre-line;"},
+            {label: "Gesamt", value: summeEuro(vouchers.map((v) => v.value)) + " €", style: "font-weight: bold; color: #0ea5e9;"},
+            {label: "Verschickt an", value: order.email},
+            {label: "Status", value: "BEZAHLT & VERSCHICKT", style: "font-weight: bold; color: #2e7d32;"},
+          ].forEach((row) => {
+            detailsHtml += buildDetailRow(row.label, row.value, i++, row.style);
+          });
+          await createTransporter().sendMail({
+            from: `"Segelflugplatz Altdorf" <${process.env.SMTP_USER}>`,
+            to: VEREINS_EMAIL,
+            cc: isTestOrderName(order.name) ? undefined : "dan@segelfliegen-altdorf.de",
+            subject,
+            html: buildNotificationHtml(subject, order.name || "", order.email || "", order.telefon || "",
+                "Die Zahlung ist eingegangen. Der Gutschein wurde automatisch erstellt und an den Besteller geschickt, die Bestellung ist abgeschlossen. Nichts mehr zu tun.",
+                detailsHtml, ""),
+          });
+        } catch (e) {
+          console.error("markTransferPaid: Info-Mail fehlgeschlagen:", e);
+        }
+      }
+      return {status: "ok", voucherNumbers: vouchers.map((v) => v.number), to: order.email};
     },
 );
 

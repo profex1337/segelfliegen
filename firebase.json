@@ -14,7 +14,8 @@
         "_widerruf_preview"
       ],
       "predeploy": [
-        "npm --prefix \"$RESOURCE_DIR\" run lint"
+        "npm --prefix \"$RESOURCE_DIR\" run lint",
+        "node \"$RESOURCE_DIR/copy-gutschein-assets.js\""
       ]
     }
   ]

@@ -75,3 +75,6 @@ node_modules/
 
 # dataconnect generated files
 .dataconnect
+
+# Kopie für den Gutschein-Druck auf dem Server (erzeugt vor dem Deploy, functions/copy-gutschein-assets.js)
+functions/gutschein-assets/
